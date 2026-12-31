@@ -33,6 +33,7 @@ class HomeActivity : ComponentActivity() {
     private val lockdown by lazy { Lockdown(this) }
     private var panel by mutableStateOf(Panel.Home)
     private var isUnlocking = false
+    private var isSpare = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +50,7 @@ class HomeActivity : ComponentActivity() {
                 say(R.string.unlocking)
                 lifecycleScope.launch { say(tryKey(typed)) }
             })
+            isSpare = true
             return setContentView(view)
         }
         spare.watch()
@@ -64,6 +66,12 @@ class HomeActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Whoever comes back once the spare screen has had its time gets the real one again. */
+    override fun onStart() {
+        super.onStart()
+        if (isSpare && !isUnlocking && !SpareHome(this).isNeeded) recreate()
     }
 
     /** The manifest already asks for lock task mode. This is for the case that it ever ended. */
