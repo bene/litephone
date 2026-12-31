@@ -1,0 +1,94 @@
+package dev.bene.litephone
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.media.RingtoneManager
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
+
+/**
+ * The parts of Android the five apps cannot do without. Which package does the job differs between phones
+ * and Android versions, so they are looked up, and only among those that came with the phone.
+ */
+class SystemParts(private val context: Context) {
+    private val pm = context.packageManager
+
+    /**
+     * System screens that may open while the phone is locked. None has a place on the home screen or leads
+     * anywhere else.
+     */
+    fun screens(): Set<String> = buildSet {
+        add("com.android.phone") // Call settings
+        add("com.android.server.telecom") // Places every call that starts outside the phone app,
+        addAll(screensFor(Intent("com.android.internal.telecom.action.CALL_TRAMPOLINE"))) // since Android 17 with this
+        add("com.android.stk") // Questions from the SIM card
+
+        // The emergency dialer, emergency alerts, the SOS gesture on the power button, medical info
+        addAll(screensFor(Intent("com.android.phone.EmergencyDialer.DIAL")))
+        addAll(receiversOf(Intent("android.provider.Telephony.SMS_CB_RECEIVED")))
+        addAll(screensFor(Intent("com.android.systemui.action.LAUNCH_EMERGENCY")))
+        addAll(screensFor(Intent("android.telephony.action.EMERGENCY_ASSISTANCE")))
+        addAll(callScreens())
+
+        // "Open with", permission prompts, attachments, contacts to share, sharing between the five, ringtones
+        add("android")
+        addAll(screensFor(Intent("android.content.pm.action.REQUEST_PERMISSIONS")))
+        addAll(screensFor(Intent("android.provider.action.PICK_IMAGES")))
+        addAll(screensFor(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")))
+        addAll(screensFor(Intent("android.provider.action.PICK_CONTACTS")))
+        addAll(screensFor(Intent(Intent.ACTION_CHOOSER)))
+        addAll(screensFor(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)))
+    }
+
+    /** Apps with an icon that have to keep working in the background, but may not open. */
+    fun background(apps: Collection<String>): Set<String> = buildSet {
+        // Updates. Signal and WhatsApp refuse to run once they are too old.
+        add("com.android.vending")
+        apps.forEach { app -> installerOf(app)?.let(::add) }
+        add("com.google.android.gms") // Wakes Signal and WhatsApp when a message arrives
+
+        addAll(screensFor(Intent(Settings.ACTION_SETTINGS)))
+        WebView.getCurrentWebViewPackage()?.let { add(it.packageName) }
+        addAll(screensFor(homeIntent)) // Android draws its gestures with the launcher that came with the phone
+
+        // Without their keyboard, screen reader or voice control, somebody may not be able to use the phone at all.
+        context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.forEach { add(it.packageName) }
+        context.getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .forEach { add(it.resolveInfo.serviceInfo.packageName) }
+    }
+
+    fun installerOf(app: String): String? = try {
+        pm.getInstallSourceInfo(app).installingPackageName
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    private fun screensFor(intent: Intent) = packages(pm.queryIntentActivities(intent, ANY or PackageManager.MATCH_SYSTEM_ONLY))
+
+    private fun receiversOf(intent: Intent) =
+        packages(pm.queryBroadcastReceivers(intent, ANY or PackageManager.MATCH_SYSTEM_ONLY))
+
+    /** Some phones (Samsung) show calls in a separate app, not in the dialer. */
+    private fun callScreens() = packages(
+        pm.queryIntentServices(
+            Intent("android.telecom.InCallService"),
+            ANY or PackageManager.MATCH_SYSTEM_ONLY or PackageManager.GET_META_DATA,
+        ).filter { it.serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI") == true }
+    )
+
+    private fun packages(found: List<ResolveInfo>) =
+        found.map { (it.activityInfo ?: it.serviceInfo).packageName }
+
+    companion object {
+        /** Also what cannot run yet because the phone has not been unlocked since it started. */
+        const val ANY = PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE
+
+        val homeIntent: Intent get() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    }
+}

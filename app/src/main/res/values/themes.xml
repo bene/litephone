@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#080E1D</color>
+
+    <!-- Compose draws the sky. This is only what shows for a moment before it. -->
+    <style name="Theme.Litephone" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+    </style>
+</resources>
