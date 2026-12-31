@@ -4,6 +4,7 @@ package dev.bene.litephone
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.wifi.SupplicantState
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
@@ -76,7 +77,11 @@ class Wifi(context: Context) {
         emptyMap()
     }
 
-    private fun WifiConfiguration?.isCurrent() = this?.status == WifiConfiguration.Status.CURRENT
+    /** Android 11 takes this status back as soon as the internet works, so there the connection has to be asked. */
+    private fun WifiConfiguration?.isCurrent() = this != null &&
+        (status == WifiConfiguration.Status.CURRENT || manager.connectionInfo.isTo(networkId))
+
+    private fun WifiInfo.isTo(networkId: Int) = this.networkId == networkId && supplicantState == SupplicantState.COMPLETED
 
     /** Null for company networks, which need more than a password. Those have to be set up before locking. */
     private fun security(capabilities: String): Security? = when {
