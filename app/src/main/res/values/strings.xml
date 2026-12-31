@@ -21,9 +21,9 @@
     <string name="wifi_off">Wi-Fi is off.</string>
     <string name="wifi_searching">Looking for networks…</string>
     <string name="wifi_joining">Joining %s…</string>
+    <string name="connected">Connected</string>
     <string name="wifi_failed">Could not join %s. Check the password and try again.</string>
     <string name="turn_on">Turn on</string>
-    <string name="turn_off">Turn off</string>
     <string name="other_network">Other network</string>
     <string name="network_name">Name</string>
     <string name="password">Password</string>
@@ -38,22 +38,35 @@
     <string name="unlocking">Unlocking. The phone restarts by itself, so do not switch it off.</string>
 
     <!-- Before locking -->
-    <string name="not_owner">One step is missing. Connect this phone to your computer and run ./install.sh in the Litephone folder. It makes Litephone the owner of this device. Without that, the lock could simply be uninstalled.</string>
-    <string name="overview">Once locked, this phone does five things and nothing else. Your other apps are hidden, even the alarm clock. They keep their data and come back if you unlock.</string>
-    <string name="not_installed">not installed</string>
-    <string name="no_updates">gets no updates</string>
-    <string name="before_locking">Do these first, they are out of reach afterwards: sign in to Signal and WhatsApp, pair your headphones and your car, and check in the Play Store that apps update automatically. Without updates, Signal stops working after 90 days.</string>
+    <string name="not_owner_title">One step is missing</string>
+    <string name="not_owner">Connect this phone to your computer and run ./install.sh in the Litephone folder. It makes Litephone the owner of this device. Without that, the lock could simply be uninstalled.</string>
+    <string name="headline">Five things.\nNothing else.</string>
+    <string name="not_installed">Not installed. Tap to get it.</string>
+    <string name="not_here">Not on this phone</string>
+    <string name="no_updates">Gets no updates. Tap to fix it.</string>
     <string name="lock_this_phone">Lock this phone</string>
+
+    <string name="before_locking">Before you lock</string>
+    <string name="sign_in">Sign in to Signal and WhatsApp</string>
+    <string name="sign_in_why">Open each once and allow what it asks for.</string>
+    <string name="pair">Pair your headphones and your car</string>
+    <string name="pair_why">No new devices once the phone is locked.</string>
+    <string name="updates">Let the Play Store update your apps</string>
+    <string name="updates_why">Signal needs an update every 90 days.</string>
+    <string name="alarm">Find another alarm clock</string>
+    <string name="alarm_why">All other apps are hidden until you unlock. They keep their data.</string>
     <string name="wipe_protection">Wipe protection</string>
+    <string name="wipe_protection_on">Wipe protection is on</string>
     <string name="remove">Remove Litephone</string>
     <string name="remove_confirm">Really remove it?</string>
-    <string name="save">Save</string>
+    <string name="show_key">Show my key</string>
 
     <string name="guardian">Any phone can be wiped with its buttons, and no app can prevent that. But Android can insist on one Google account afterwards. Enter the account number of someone you trust, and after a wipe only they can set this phone up again.</string>
     <string name="guardian_field">Account number</string>
     <string name="guardian_warning">Check every digit. If the number is wrong, nobody can set the phone up after a wipe, not even you. The README says where to find it.</string>
     <string name="guardian_incomplete">An account number has 21 digits.</string>
     <string name="guardian_unsupported">This phone does not support that.</string>
+    <string name="save">Save</string>
 
     <string name="your_key">Your key</string>
     <string name="key_explained">This is the only way to open the phone again, and it is shown only now. Write it down and leave it with someone you trust. To use it, hold the clock on the home screen.\n\nWithout the key, the lock is for good. Only wiping the phone would end it.</string>

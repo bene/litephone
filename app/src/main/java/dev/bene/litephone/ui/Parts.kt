@@ -6,29 +6,23 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
@@ -38,75 +32,114 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
-/** A screen of words along one left edge. Fills the height, and scrolls where that is not enough. */
+/** Text. With [smallest], it shrinks down to that size until it fits. */
 @Composable
-fun Page(content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.safeDrawingPadding()) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 32.dp),
-            content = content,
-        )
-    }
+fun Words(
+    text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = LocalInk.current,
+    maxLines: Int = Int.MAX_VALUE, smallest: TextUnit = TextUnit.Unspecified,
+) = BasicText(
+    text, modifier, style, overflow = TextOverflow.Ellipsis, maxLines = maxLines, color = { color },
+    autoSize = if (smallest.isSpecified) TextAutoSize.StepBased(smallest, style.fontSize, stepSize = .5.sp) else null,
+)
+
+/** Text to read, that gives way to a shorter [message] without moving what is below. */
+@Composable
+fun Paragraph(text: String, modifier: Modifier = Modifier, message: String? = null) = Box(modifier) {
+    Words(text, Type.text, Modifier.alpha(if (message == null) 1f else 0f))
+    if (message != null) Words(message, Type.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/**
+ * Takes no more height than the digits or capitals of this font [size], without what a line of text has above and
+ * below. [isWide] allows more width than there is, so that nothing is ever cut off.
+ */
+fun Modifier.justCapitals(size: Dp, isWide: Boolean = true) = layout { measurable, constraints ->
+    val text = measurable.measure(if (isWide) Constraints() else Constraints(maxWidth = constraints.maxWidth))
+    val height = (size * Type.CAPITALS).roundToPx()
+    layout(text.width, height) { text.place(0, height - text[FirstBaseline]) }
 }
 
 @Composable
-fun Words(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
-    val color = LocalWriting.current
-    BasicText(text, modifier, style, overflow = TextOverflow.Ellipsis, maxLines = maxLines, color = { color })
+fun Icon(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier, size: Dp = 24.dp) =
+    Image(painterResource(icon), null, modifier.size(size), colorFilter = ColorFilter.tint(color))
+
+/** Gives way under the finger. */
+@Composable
+fun Modifier.yielding(interaction: MutableInteractionSource): Modifier {
+    val isPressed by interaction.collectIsPressedAsState()
+    val isFocused by interaction.collectIsFocusedAsState()
+    val size by animateFloatAsState(if (isPressed) .92f else if (isFocused) 1.08f else 1f, spring(.5f, 700f))
+    return graphicsLayer { scaleX = size; scaleY = size }
 }
 
-/** Text to read, no wider than is comfortable. */
+/** A round button with a picture. It is filled while [isOn], and shows [name] and [state] only to screen readers. */
 @Composable
-fun Paragraph(text: String, modifier: Modifier = Modifier) = Words(text, Type.text, modifier.widthIn(max = 480.dp))
-
-/** A paragraph that gives way to a shorter [message], without moving what is below. */
-@Composable
-fun Paragraph(text: String, message: String?, modifier: Modifier = Modifier) = Box(modifier) {
-    Paragraph(text, Modifier.alpha(if (message == null) 1f else 0f))
-    if (message != null) Paragraph(message)
-}
-
-/** A word that does something. The [dot] behind it says there is something here: a message, a switch that is on. */
-@Composable
-fun Button(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    style: TextStyle = Type.line,
-    dot: Boolean = false,
-    minHeight: Dp = 48.dp,
-    interaction: MutableInteractionSource = remember { MutableInteractionSource() },
+fun RoundButton(
+    @DrawableRes icon: Int, name: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    isOn: Boolean = false, state: String? = null, on: Color = LocalLight.current.horizon, size: Dp = 52.dp,
 ) {
-    val pressed by interaction.collectIsPressedAsState()
-    val focused by interaction.collectIsFocusedAsState()
-    Row(
+    val ink = LocalInk.current
+    val interaction = remember { MutableInteractionSource() }
+    val filling by animateColorAsState(if (isOn) ink else ink.copy(alpha = FAINT))
+    val picture by animateColorAsState(if (isOn) on else ink)
+    Box(
         modifier
+            .yielding(interaction)
+            .size(size)
+            .clip(CircleShape)
+            .background(filling)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
-            .heightIn(min = minHeight)
-            .alpha(if (pressed || focused) .55f else 1f),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (style.fontSize.value > 30) 12.dp else 7.dp),
-    ) {
-        Words(text, style, Modifier.weight(1f, fill = false), maxLines = 1)
-        Dot(dot, if (style.fontSize.value > 30) 9.dp else 6.dp)
-    }
+            .semantics {
+                contentDescription = name
+                if (state != null) stateDescription = state
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, picture) }
 }
 
+/** A button with a word. The filled ones are the main thing on their page, with writing in the color they lie [on]. */
 @Composable
-fun Dot(visible: Boolean, size: Dp) {
-    val color = LocalWriting.current
-    AnimatedVisibility(visible, enter = scaleIn(), exit = scaleOut()) {
-        Box(Modifier.size(size).background(color, CircleShape))
-    }
+fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, isFilled: Boolean = false, on: Color = Color.Unspecified) {
+    val ink = LocalInk.current
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .yielding(interaction)
+            .heightIn(min = if (isFilled) 52.dp else 48.dp)
+            .clip(CircleShape)
+            .background(if (isFilled) ink else ink.copy(alpha = FAINT))
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (isFilled) 24.dp else 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Words(text, if (isFilled) Type.strong else Type.button, color = if (isFilled) on else ink, maxLines = 1) }
 }
+
+/** How much ink there is in the ground of a button, a field or anything else that is not on. */
+const val FAINT = .13f
 
 /** A value that is read again whenever Android announces one of these [actions]. */
 @Composable

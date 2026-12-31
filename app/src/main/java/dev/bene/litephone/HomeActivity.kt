@@ -1,7 +1,6 @@
 package dev.bene.litephone
 
 import android.app.ActivityManager
-import android.app.ActivityOptions
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.graphics.Color
@@ -11,20 +10,18 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.lifecycleScope
 import dev.bene.litephone.ui.Home
 import dev.bene.litephone.ui.KeyPanel
+import dev.bene.litephone.ui.Pages
 import dev.bene.litephone.ui.Sky
 import dev.bene.litephone.ui.WifiPanel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /** The launcher. Switched off in the manifest until the phone is locked. */
 class HomeActivity : ComponentActivity() {
@@ -46,7 +43,7 @@ class HomeActivity : ComponentActivity() {
         val apps = lockdown.apps
         val spare = SpareHome(this)
         if (spare.isNeeded) {
-            val view = spare.view(apps.keys, onOpen = { open(it, Rect.Zero) }, onKey = { typed, say ->
+            val view = spare.view(apps.keys, onOpen = { open(it) }, onKey = { typed, say ->
                 say(R.string.unlocking)
                 lifecycleScope.launch { say(tryKey(typed)) }
             })
@@ -57,7 +54,7 @@ class HomeActivity : ComponentActivity() {
         setContent {
             BackHandler(onBack = ::goHome)
             Sky {
-                Crossfade(panel) { shown ->
+                Pages(panel) { shown ->
                     when (shown) {
                         Panel.Home -> Home(apps, ::open, onWifi = { panel = Panel.Wifi }, onKey = { panel = Panel.Key })
                         Panel.Wifi -> WifiPanel(onBack = ::goHome)
@@ -92,17 +89,16 @@ class HomeActivity : ComponentActivity() {
         if (!isUnlocking) panel = Panel.Home
     }
 
-    /** Opens an app out of its own name. */
-    private fun open(app: Essential, bounds: Rect) {
-        val packageName = lockdown.apps[app] ?: return
-        val intent = app.launchIntent(packageManager, packageName) ?: return
-        val growing = ActivityOptions.makeScaleUpAnimation(
-            window.decorView, bounds.left.roundToInt(), bounds.top.roundToInt(), bounds.width.roundToInt(), bounds.height.roundToInt(),
-        )
-        try {
-            startActivity(intent, growing.toBundle())
+    /** Opens an app. False if there is nothing to open. */
+    private fun open(app: Essential): Boolean {
+        val packageName = lockdown.apps[app] ?: return false
+        val intent = app.launchIntent(packageManager, packageName) ?: return false
+        return try {
+            // Its own ring has just filled the screen. Another movement on top would only be in the way.
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            true
         } catch (_: RuntimeException) {
-            // Being updated at this very moment
+            false // Being updated at this very moment
         }
     }
 

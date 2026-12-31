@@ -3,10 +3,11 @@
 Turns an Android phone into one that does five things: Phone, Messages, Contacts, Signal and WhatsApp.
 Everything else is gone until you type in a key that you are shown once and can give away.
 
-![The home screen at night, before sunrise, in the morning and at noon](docs/home.png)
+![The home screen at dawn, in the middle of the day, at sunset and at night](docs/home.webp)
 
-The home screen has the time, five words and three switches. Its background is the sky outside at this moment,
-worked out from the clock and the time zone. A dot behind a word means there is something new, or that it is on.
+The home screen is a sunrise: the time stands in the sky, and each of the five apps is a ring of light around the
+sun, with switches for torch, Wi-Fi and Bluetooth below. The colours are those of the hour outside, worked out from
+the clock and the time zone. A dot next to a name means there is something new.
 
 ## Install
 
@@ -17,9 +18,9 @@ You need Android 11 or newer, a USB cable, and a computer with [Android Studio](
 3. Remove all accounts in *Settings > Passwords & accounts*. Android insists on it; you add them back in step 5.
 4. Connect the phone and run `./install.sh`. It checks all of this and tells you what is missing.
 5. Add your accounts again and go through the list below.
-6. Open Litephone and lock the phone.
+6. Open Litephone and choose *Lock this phone*. It takes you through the rest.
 
-Until step 6 nothing is locked, and *Remove Litephone* in the app takes everything back.
+Nothing is locked until you have held *Hold to lock*. Before that, *Remove Litephone* takes everything back.
 
 ## Before you lock
 
@@ -33,7 +34,8 @@ Settings and the Play Store are out of reach afterwards, so do these first:
 
 ## Lock and unlock
 
-*Lock this phone* shows a key of 16 characters. Write it down, then hold *Hold to lock* until night has fallen.
+Before the lock, Litephone shows you a key of 16 characters. Write it down, then hold *Hold to lock* until the sun
+has set.
 To unlock, hold the clock on the home screen and type in the key. The phone restarts and is an ordinary one again.
 Do not force it off in the seconds before that. Android 14 to 16 may then not start again until you wipe the phone.
 
@@ -46,7 +48,7 @@ and if you never write it down it is for good.
 ## What you give up
 
 - No airplane mode, hotspot, do not disturb or battery saver switch. On a plane, switch the phone off.
-- No Wi-Fi with a login page, as in hotels and trains. Ordinary networks are under *Wi-Fi* on the home screen.
+- No Wi-Fi with a login page, as in hotels and trains. For ordinary networks there is a button on the home screen.
 - Links do not open, and neither do files that the five apps cannot show themselves.
 - Erasing the phone from afar with Google's Find Hub does not work.
 - No Android Auto. A car connects over Bluetooth only.
@@ -105,4 +107,4 @@ tested on emulators, with Android 11, 14, 16 and 17.
 The app is signed with the debug key of the computer that built it (`~/.android/debug.keystore`). Updates have to
 come from the same computer.
 
-The font is Ysabeau Office, see [`third_party`](third_party/README.md).
+The font is a version of Google Sans Flex, see [`third_party`](third_party/README.md).

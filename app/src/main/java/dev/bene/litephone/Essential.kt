@@ -3,10 +3,10 @@ package dev.bene.litephone
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.provider.Telephony
 import android.telecom.TelecomManager
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 
 /** The five apps, in the order they appear on the home screen. */
 enum class Essential(@param:StringRes val label: Int) {
@@ -45,7 +45,7 @@ enum class Essential(@param:StringRes val label: Int) {
             Signal -> SIGNAL
             WhatsApp -> WHATSAPP
             else -> null
-        }?.let { Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$it")) }
+        }?.let { Intent(Intent.ACTION_VIEW, "market://details?id=$it".toUri()) }
 }
 
 private const val SIGNAL = "org.thoughtcrime.securesms"

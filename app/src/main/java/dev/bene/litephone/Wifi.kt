@@ -17,8 +17,10 @@ class Wifi(context: Context) {
 
     enum class Security { None, EnhancedOpen, Wpa2, Wpa3 }
 
-    /** [savedId] is set once the phone knows the password. */
-    data class Network(val name: String, val security: Security, val savedId: Int? = null, val isConnected: Boolean = false)
+    /** [savedId] is set once the phone knows the password. [strength] goes from 0 to 1. */
+    data class Network(
+        val name: String, val security: Security, val savedId: Int? = null, val isConnected: Boolean = false, val strength: Float = 1f,
+    )
 
     var isOn: Boolean
         get() = manager.isWifiEnabled
@@ -42,7 +44,8 @@ class Wifi(context: Context) {
         val found = inReach.filter { it.SSID.isNotBlank() }.mapNotNull { result ->
             val known = saved[result.SSID]
             val security = security(result.capabilities) ?: if (known != null) Security.None else return@mapNotNull null
-            Network(result.SSID, security, known?.networkId, known.isCurrent())
+            val strength = manager.calculateSignalLevel(result.level) / manager.maxSignalLevel.toFloat()
+            Network(result.SSID, security, known?.networkId, known.isCurrent(), strength)
         }
         val rest = saved.filterValues { it.isCurrent() || found.isEmpty() }
             .map { (name, known) -> Network(name, Security.None, known.networkId, known.isCurrent()) }

@@ -1,8 +1,10 @@
 package dev.bene.litephone
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -21,7 +23,7 @@ class SetupActivity : ComponentActivity() {
             lockdown.enforce()
             return goHome()
         }
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         setContent { Setup(lockdown, visit, onLocked = ::goHome) }
     }
 
@@ -31,7 +33,8 @@ class SetupActivity : ComponentActivity() {
     }
 
     private fun goHome() {
-        startActivity(SystemParts.homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // Without a movement: one screen ends in the dark, the other begins in it.
+        startActivity(SystemParts.homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         finishAndRemoveTask()
     }
 }
