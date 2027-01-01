@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Litephone"
+rootProject.name = "ZenPhone"
 include(":app")

@@ -1,4 +1,4 @@
-# Litephone
+# ZenPhone
 
 Turns an Android phone into one that does a few things and nothing else: Phone, Messages, Contacts, Signal and
 WhatsApp, or up to 16 apps of your own choice. All others are gone until you type in a key that you are shown once and
@@ -18,16 +18,16 @@ You need Android 11 or newer, a USB cable, and a computer with [Android Studio](
 2. Turn off *OEM unlocking* and turn on *USB debugging* in the developer options.
 3. Remove all accounts in *Settings > Passwords & accounts*. Android insists on it; you add them back in step 5.
 4. Connect the phone and run `./install.sh`. It checks all of this and tells you what is missing.
-5. Add your accounts again, open Litephone and tap *Choose apps*.
+5. Add your accounts again, open ZenPhone and tap *Choose apps*.
 6. Go through the list below, then tap *Lock this phone*. It takes you through the rest.
 
-Nothing is locked until you have held *Hold to lock*. Before that, *Remove Litephone* takes everything back.
+Nothing is locked until you have held *Hold to lock*. Before that, *Remove ZenPhone* takes everything back.
 
 ## Choose your apps
 
 Five are chosen to begin with: Phone, Messages, Contacts, Signal and WhatsApp. You can take any of them away and add
 others, up to 16 in all. The home screen shows them all at once, in the order in which you tap them, and the fewer
-there are, the larger their names. To change your choice later, unlock the phone. Litephone remembers it for the next
+there are, the larger their names. To change your choice later, unlock the phone. ZenPhone remembers it for the next
 time.
 
 - Calls and text messages come in even without Phone and Messages. You can answer calls, and read texts in the
@@ -50,7 +50,7 @@ Unless you choose them, Settings and the Play Store are out of reach afterwards,
 
 ## Lock and unlock
 
-Before the lock, Litephone shows you a key of 16 characters. Write it down, then hold *Hold to lock* until the sun
+Before the lock, ZenPhone shows you a key of 16 characters. Write it down, then hold *Hold to lock* until the sun
 has set.
 To unlock, hold the clock on the home screen and type in the key. The phone restarts and is an ordinary one again.
 Do not force it off in the seconds before that. Android 14 to 16 may then not start again until you wipe the phone.
@@ -69,17 +69,17 @@ and if you never write it down it is for good.
 - Erasing the phone from afar with Google's Find Hub does not work.
 - No Android Auto. A car connects over Bluetooth only.
 - To switch off or restart, hold the power button together with volume up, or on a Samsung with volume down.
-- WhatsApp keeps its Status, Channels and AI. Litephone allows apps, not parts of them.
+- WhatsApp keeps its Status, Channels and AI. ZenPhone allows apps, not parts of them.
 
 ## How tight it is
 
-Android itself enforces the lock, with the means companies use for shop terminals: Litephone is the *owner* of the
+Android itself enforces the lock, with the means companies use for shop terminals: ZenPhone is the *owner* of the
 device. Three layers hold independently. Only your apps and the system screens they need can open. All other apps
 are hidden, as if not installed. And the ways around the two are closed:
 
 | Trying to | |
 | --- | --- |
-| uninstall, stop or replace Litephone | refused by Android |
+| uninstall, stop or replace ZenPhone | refused by Android |
 | follow a link to the web | blocked, unless you chose a browser |
 | open a web page inside one of the first five | blocked |
 | install something from the Play Store website | hidden as soon as it arrives |
@@ -103,7 +103,7 @@ address. That person finds it like this:
 3. The number is the 21 digits behind `id` in the answer.
 
 Check it digit by digit. With a wrong number nobody can set the phone up after a wipe, including you. Not every
-phone supports this; Litephone says so if yours does not. Unlocking the phone turns the protection off.
+phone supports this; ZenPhone says so if yours does not. Unlocking the phone turns the protection off.
 
 [account]: https://developers.google.com/people/api/rest/v1/people/get?apix=true&apix_params=%7B%22resourceName%22%3A%22people%2Fme%22%2C%22personFields%22%3A%22metadata%22%7D
 
@@ -114,11 +114,11 @@ phone supports this; Litephone says so if yours does not. Unlocking the phone tu
 ./gradlew :app:installDebug        # a version that leaves USB debugging on while locked, for testing only
 ```
 
-[`Lockdown.kt`](app/src/main/java/dev/bene/litephone/Lockdown.kt) is the lock,
-[`SystemParts.kt`](app/src/main/java/dev/bene/litephone/SystemParts.kt) the list of what stays open and why, and
-[`Guard.kt`](app/src/main/java/dev/bene/litephone/Guard.kt) puts everything back after restarts and new installs.
+[`Lockdown.kt`](app/src/main/java/dev/bene/zenphone/Lockdown.kt) is the lock,
+[`SystemParts.kt`](app/src/main/java/dev/bene/zenphone/SystemParts.kt) the list of what stays open and why, and
+[`Guard.kt`](app/src/main/java/dev/bene/zenphone/Guard.kt) puts everything back after restarts and new installs.
 Try changes on an emulator with the debug version. A phone locked with the release version takes no updates until
-it is unlocked, so a mistake there can only be undone with the key, or by wiping it. So far, Litephone has only been
+it is unlocked, so a mistake there can only be undone with the key, or by wiping it. So far, ZenPhone has only been
 tested on emulators, with Android 11, 14, 16 and 17.
 
 The app is signed with the debug key of the computer that built it (`~/.android/debug.keystore`). Updates have to

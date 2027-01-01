@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "dev.bene.litephone"
+    namespace = "dev.bene.zenphone"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "dev.bene.litephone"
+        applicationId = "dev.bene.zenphone"
         // Android 11: the first version that can stop an allowed app from opening another one inside itself.
         minSdk = 30
         targetSdk = 37

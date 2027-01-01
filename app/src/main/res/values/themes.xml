@@ -3,7 +3,7 @@
     <color name="night">#04050D</color>
 
     <!-- Compose draws the sky. This is only what shows for a moment before it. -->
-    <style name="Theme.Litephone" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.ZenPhone" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
     </style>
 </resources>

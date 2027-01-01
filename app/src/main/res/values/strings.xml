@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Litephone</string>
+    <string name="app_name">ZenPhone</string>
 
     <!-- Home screen -->
     <string name="phone">Phone</string>
@@ -39,7 +39,7 @@
 
     <!-- Before locking -->
     <string name="not_owner_title">One step is missing</string>
-    <string name="not_owner">Connect this phone to your computer and run ./install.sh in the Litephone folder. It makes Litephone the owner of this device. Without that, the lock could simply be uninstalled.</string>
+    <string name="not_owner">Connect this phone to your computer and run ./install.sh in the ZenPhone folder. It makes ZenPhone the owner of this device. Without that, the lock could simply be uninstalled.</string>
     <string-array name="headlines">
         <item>One thing.\nNothing else.</item>
         <item>Two things.\nNothing else.</item>
@@ -83,7 +83,7 @@
     <string name="alarm_why">Or go back and choose your clock app. Otherwise it is hidden, and does not ring.</string>
     <string name="wipe_protection">Wipe protection</string>
     <string name="wipe_protection_on">Wipe protection is on</string>
-    <string name="remove">Remove Litephone</string>
+    <string name="remove">Remove ZenPhone</string>
     <string name="remove_confirm">Really remove it?</string>
     <string name="show_key">Show my key</string>
 
