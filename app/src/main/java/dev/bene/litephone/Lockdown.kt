@@ -110,6 +110,15 @@ class Lockdown(private val context: Context) {
         if (!isSaved.await(2, TimeUnit.MINUTES)) Log.w(TAG, "Could not tell whether Android has saved the apps")
     }
 
+    /**
+     * Android 11 forgets what the shortcuts of a hidden app are called. It reads the names again when the app is back,
+     * but saves them only three seconds later, and a restart does not wait for it. With shortcuts that have no name, the
+     * launcher that came with the phone crashes at every start.
+     */
+    private fun saveShortcuts() {
+        if (Build.VERSION.SDK_INT < 31) Thread.sleep(10_000)
+    }
+
     /** The battery must not run out while unlocking, for the same reason. */
     val needsCharger: Boolean
         get() {
@@ -165,11 +174,12 @@ class Lockdown(private val context: Context) {
                     dpm.clearUserRestriction(admin, it)
                 }
             }
-            pm.getInstalledApplications(SystemParts.ANY or PackageManager.MATCH_UNINSTALLED_PACKAGES)
+            val hidden = pm.getInstalledApplications(SystemParts.ANY or PackageManager.MATCH_UNINSTALLED_PACKAGES)
                 .filter { dpm.isApplicationHidden(admin, it.packageName) }
-                .forEach { attempt(it.packageName) { dpm.setApplicationHidden(admin, it.packageName, false) } }
+            hidden.forEach { attempt(it.packageName) { dpm.setApplicationHidden(admin, it.packageName, false) } }
             // Now, because the home screen, which says not to switch the phone off, closes with the next step.
             saveApps()
+            if (hidden.isNotEmpty()) saveShortcuts()
             // Before the launcher, or lock task mode would stop the other one with "App is not available".
             attempt("lock task mode") { dpm.setLockTaskPackages(admin, emptyArray()) }
             attempt("launcher") { dpm.clearPackagePersistentPreferredActivities(admin, context.packageName) }
