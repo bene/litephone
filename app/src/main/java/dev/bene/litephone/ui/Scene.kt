@@ -1,47 +1,49 @@
 package dev.bene.litephone.ui
 
+import android.graphics.BlendMode
+import android.graphics.ComposeShader
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode as Blending
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import dev.bene.litephone.Apps
-import dev.bene.litephone.Sun
+import dev.bene.litephone.Heavens
+import kotlin.random.Random
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
-
-/** Where the sun stands: its centre [below] the edge it rises from, and how far its [rings] reach, from the sun itself outwards. */
-@Immutable
-data class Sunrise(val below: Dp, val rings: List<Dp>) {
-    /** With one ring a little larger, like something soft that is touched. */
-    fun touched(ring: Int) = copy(rings = rings.mapIndexed { i, radius -> if (i == ring) radius + 9.dp else radius })
-
-    /** With one ring over the whole screen, and those inside it gone. */
-    fun flooded(ring: Int, width: Dp, height: Dp) =
-        copy(rings = rings.indices.map { if (it >= ring) hypot(width.value, height.value + below.value).dp + 20.dp else 0.dp })
-}
 
 val LocalScene = staticCompositionLocalOf<Scene> { error("There is no sky here") }
 
@@ -54,15 +56,15 @@ fun <T> Pages(page: T, content: @Composable (T) -> Unit) = Crossfade(page) { sho
     CompositionLocalProvider(LocalIsLeaving provides (shown != page)) { content(shown) }
 }
 
-/** Lets the sun go to where a page wants it. A page that is on its way out has no say in that any more. */
+/** Lets the land take the shape that a page wants. A page that is on its way out has no say in that any more. */
 @Composable
-fun SunAt(sunrise: Sunrise, motion: AnimationSpec<Float> = Scene.Calm) {
+fun Behind(land: Land, motion: AnimationSpec<Float> = Scene.Calm) {
     val scene = LocalScene.current
     val isLeaving = LocalIsLeaving.current
-    LaunchedEffect(sunrise, isLeaving) { if (!isLeaving) scene.show(sunrise, motion) }
+    LaunchedEffect(land, isLeaving) { if (!isLeaving) scene.show(land, motion) }
 }
 
-/** What is behind every screen: the sky, and the sun in its rings. */
+/** What is behind every screen: the sky with the sun or the moon, and the land. */
 @Stable
 class Scene {
     /** From 0, the light that is outside right now, to 1, when the sun is gone and it is night. */
@@ -74,93 +76,140 @@ class Scene {
     /** While the phone is busy, light goes out from the sun in waves. */
     var isBusy by mutableStateOf(false)
 
-    private val below = Animatable(0f)
+    /** On the [way] from one land to another, or from none at all. */
+    private class Move(val from: Land?, val to: Land, val way: Animatable<Float, *>)
+
+    private var move by mutableStateOf<Move?>(null)
     private val words = Animatable(0f)
 
-    /** From the sun outwards. Those that are not needed lie under the outermost one, ready to come out. */
-    private val rings = List(Apps.MOST) { Animatable(0f) }
-
-    /** Among how many rings the colours are spread. */
-    private val colors = Animatable(0f)
-
-    /** How far the night has pulled the sun down. At 1 the last ring is below the edge. */
-    val fall: Dp get() = ((rings.last().value - below.value + 12) * night.value).dp
-
-    /** How clearly to show what is written on top. It is gone at night, and while one ring floods the screen. */
-    val clarity: Float get() = (1 - 1.5f * night.value).coerceAtLeast(0f) * words.value
-
-    suspend fun show(sunrise: Sunrise, motion: AnimationSpec<Float>, withWords: Boolean = true) {
-        // The first time, the rings come out of the sun one after the other, and then the words.
-        val isRising = rings.all { it.value == 0f }
-        val spread = sunrise.rings.size.toFloat()
-        if (isRising) {
-            below.snapTo(sunrise.below.value)
-            colors.snapTo(spread)
+    /** What there is at this moment of a movement. The first time, the land comes up out of the dark, from far to near. */
+    private val land: Land? get() = move?.run {
+        if (from != null) lerp(from, to, way.value) else {
+            fun below(part: Float) = 100 * (1 - SlowingDown.transform((1.5f * way.value - .5f * part).coerceIn(0f, 1f)))
+            to.copy(
+                hills = to.hills.mapIndexed { i, hill -> hill.copy(high = hill.high - below(i.toFloat() / to.hills.lastIndex)) },
+                skyline = to.skyline - below(0f),
+            )
         }
+    }
+    private val darkness: Float get() = move?.run { if (from == null) 1 - 4 * way.value else 0f }?.coerceAtLeast(0f) ?: 1f
+
+    /** How far the night has pulled the sun down. In the end it is behind the hills. */
+    val sun: Disc? get() = land?.run { sun.copy(high = sun.high - night.value * (sun.top - skyline + 60).coerceAtLeast(0f)) }
+
+    /** The colour to write in where the sun is, while that part of the sky is drawn. */
+    var inSun: Color? = null
+
+    /**
+     * How clearly to show what is written on top. It is gone at night, and while one hill floods the screen. But never
+     * quite, as screen readers get the order wrong of what was invisible at first.
+     */
+    val clarity: Float get() = ((1 - 1.5f * night.value) * words.value).coerceAtLeast(.002f)
+
+    suspend fun show(next: Land, motion: AnimationSpec<Float>, withWords: Boolean = true) {
+        val before = move
+        val isRising = before == null || withWords && before.from == null && before.way.value < 1f
+        val way = if (before != null && isRising) before.way else Animatable(0f)
+        move = Move(from = if (isRising) null else land, to = next, way)
         coroutineScope {
             launch {
-                val appearing = if (isRising) tween<Float>(500, delayMillis = 650) else tween(350)
+                val appearing = if (isRising) tween<Float>(450, delayMillis = 500) else tween(350)
                 words.animateTo(if (withWords) 1f else 0f, if (withWords) appearing else tween(110))
             }
-            launch { below.animateTo(sunrise.below.value, motion) }
-            launch { colors.animateTo(spread, motion) }
-            rings.forEachIndexed { i, ring ->
-                val place = minOf(i, sunrise.rings.lastIndex)
-                val rising = tween<Float>(1_000, delayMillis = 150 + 70 * place, easing = SlowingDown)
-                launch { ring.animateTo(sunrise.rings[place].value, if (isRising) rising else motion) }
-            }
+            way.animateTo(1f, if (isRising) tween(((1 - way.value) * 1_300).toInt(), easing = LinearEasing) else motion)
         }
     }
 
-    /** The light of this moment, or on the way to night that of the hours in between. */
-    private fun light(sun: Sun) = Light.at(
-        altitude = if (night.value == 0f) sun.altitude else lerp(sun.altitude.coerceIn(-18f, 16f), -18f, night.value),
-        evening = lerp(Light.evening(sun.azimuth), if (isEvening) 1f else 0f, night.value),
-    )
+    /** Draws it all at once. The land stands on [edge], and a [wave] is on its way from 0 to 1. */
+    fun DrawScope.draw(heavens: Heavens, edge: Float, wave: Float?) {
+        if (size.isEmpty()) return
+        // The light of this moment, or on the way to night that of the hours in between
+        val altitude = heavens.sun.altitude.let { if (night.value == 0f) it else lerp(it.coerceIn(-18f, 16f), -18f, night.value) }
+        val light = Light.at(altitude, evening = lerp(Light.evening(heavens.sun.azimuth), if (isEvening) 1f else 0f, night.value))
+        val (land, sun) = (land ?: return drawRect(light.top)) to (sun ?: return)
 
-    /** Draws it all. The sun rises from [edge], and a [wave] is on its way from 0 to 1. */
-    fun DrawScope.draw(sun: Sun, edge: Float, wave: Float?) {
-        val light = light(sun).among(colors.value)
-        val center = Offset(size.width / 2, edge + (below.value.dp + fall).toPx())
-        val radii = rings.map { it.value.coerceAtLeast(0f).dp.toPx() }
+        fun y(high: Float) = edge - high * density
+        val horizon = y(land.skyline)
+        val center = Offset(sun.x * density, y(sun.high))
+        val radius = sun.radius * density
 
-        // The sky glows where the light begins.
-        val outer = radii.last()
-        val first = light.ring(rings.lastIndex)
-        val reach = maxOf(center.y, outer + 171.dp.toPx())
-        fun glow(strength: Float, away: Dp) = (outer + away.toPx()) / reach to lerp(light.horizon, first, strength)
+        // There is a haze at the horizon, and it begins where the hills go down. The sky above is deep enough to write on.
+        val start = y(land.skyline - HAZE * land.haze)
+        fun up(hazes: Float) = ((hazes + HAZE) * land.haze * density / start).coerceIn(0f, 1f)
+        val top = lerp(light.sky, light.top, (horizon / density / 220 - .4f).coerceIn(.35f, 1f))
         drawRect(
-            Brush.radialGradient(
-                glow(.45f, 0.dp), glow(.18f, 34.dp), glow(.06f, 90.dp), glow(0f, 170.dp), 1f to light.top,
-                center = center, radius = reach,
+            Brush.verticalGradient(
+                0f to light.horizon, up(0f) to lerp(light.horizon, light.low, .4f), up(.45f) to lerp(light.horizon, light.low, .74f),
+                up(1f) to light.low, up(2.3f) to lerp(light.low, light.sky, .62f), up(3.9f) to light.sky, 1f to top,
+                startY = start, endY = 0f,
             )
         )
+        val starlight = ((-6 - altitude) / 6).coerceIn(0f, 1f)
+        if (starlight > 0) for (star in stars) {
+            drawCircle(light.ink, star.radius * density, Offset(star.x * size.width, star.y * horizon), starlight * star.brightness)
+        }
 
+        // The sun lights up the sky around it. Once it is down, less and less.
+        val shine = sun.shine * ((sun.high + 2 * sun.radius - land.skyline) / sun.radius / 2).coerceIn(0f, 1f)
+        val far = radius + .66f * size.width
+        fun lit(part: Float, strength: Float) = lerp(radius, far, part) / far to light.glow.copy(alpha = strength * shine)
+        val halo = if (altitude > 0) lerp(.55f, .25f, (altitude / 8).coerceAtMost(1f)) else if (altitude > -8) .55f else .4f
+        drawRect(
+            Brush.radialGradient(
+                lit(0f, halo), lit(.1f, .66f * halo), lit(.25f, .34f * halo), lit(.5f, .1f * halo), lit(1f, 0f),
+                center = center, radius = far,
+            ),
+            blendMode = Blending.Screen,
+        )
         if (wave != null) for (i in 0..1) {
             val way = (wave + i / 2f) % 1
-            drawCircle(first, outer + way * 240.dp.toPx(), center, alpha = .4f * (1 - way))
+            drawCircle(light.glow, radius + way * 240.dp.toPx(), center, alpha = .4f * (1 - way))
         }
+        if (sun.age != .5f) drawCircle(lerp(light.sky, light.glow, .16f), radius, center, sun.shine) // The dark side of the moon
+        val upper = center.y - radius
+        drawPath(
+            with(sun) { face(edge) },
+            Brush.verticalGradient(listOf(light.sun, light.sunBelow), startY = upper, endY = upper + minOf(2 * radius, 180.dp.toPx())),
+            alpha = sun.shine,
+        )
 
-        // The more rings there are, the closer their colours. Less light between them keeps the edges clear.
-        val shine = (Light.RINGS - 1) / (colors.value - 1).coerceAtLeast(Light.RINGS - 1f)
-        for (i in rings.indices.reversed()) {
-            val radius = radii[i]
-            val next = if (i == 0) 0f else radii[i - 1]
-            if (radius < 1 || radius - next < .1f) continue // Gone, or under the next one
-            val inside = next / radius
-            fun lit(strength: Float, way: Float) = lerp(inside, 1f, way) to light.lit(i, strength * shine)
-            val brush = Brush.radialGradient(
-                lit(.55f, 0f), lit(.25f, .3f), lit(.05f, .65f), lit(0f, 1f), center = center, radius = radius,
-            )
-            // Only as wide as it shows, and a little further so that no gap shines through.
-            val width = radius - (next - 2.dp.toPx()).coerceIn(0f, radius)
-            drawCircle(brush, radius - width / 2, center, style = Stroke(width))
+        // Every hill is lighter further down, where the mist lies in the valley. The sun shines on it, most of all on its edge.
+        val source = center.copy(y = minOf(center.y, horizon))
+        fun near(reach: Float, color: Color, vararg strengths: Pair<Float, Float>) = RadialGradientShader(
+            source, reach * size.width, strengths.map { color.copy(alpha = it.second * shine) }, strengths.map { it.first },
+        )
+        val strength = if (altitude > -8) lerp(.5f, .25f, (altitude / 10).coerceIn(0f, 1f)) else .35f
+        val sunlight = near(1.15f, light.glow, 0f to strength, .25f to strength / 2, .55f to strength / 6, 1f to 0f)
+        val rim = ShaderBrush(near(1f, light.sunBelow, 0f to .42f, .4f to .21f, 1f to .03f))
+        val feet = land.feet(size.width / density, edge = (edge - size.height) / density)
+        land.hills.forEachIndexed { i, hill ->
+            if (hill.high < feet[i]) return@forEachIndexed // Nothing to be seen of it
+            val outline = with(hill) { outline(isRight = i % 2 == 1, size.width, edge, feet[i]) }
+            val colors = List(5) { part -> light.land(hill.depth - hill.mist * part * part / 16) }
+            val ground = LinearGradientShader(Offset(0f, y(hill.high)), Offset(0f, y(hill.high - hill.misty)), colors)
+            drawPath(outline, rim)
+            translate(top = 1.dp.toPx()) { drawPath(outline, ShaderBrush(ComposeShader(ground, sunlight, BlendMode.SOFT_LIGHT))) }
         }
+        if (darkness > 0) drawRect(light.top, alpha = darkness)
     }
+
+    /** What is lit of the sun or the moon, for a screen that ends at [edge]. */
+    fun DrawScope.face(edge: Float): Path? = sun?.run { face(edge) }
 
     companion object {
         val Calm = spring<Float>(.82f, 260f)
+        private const val HAZE = .8f
         private val SlowingDown = CubicBezierEasing(.16f, 1f, .3f, 1f)
+    }
+}
+
+private class Star(val x: Float, val y: Float, val radius: Float, val brightness: Float)
+
+/** Always the same ones, and fewer towards the horizon. */
+private val stars = Random(11).run {
+    List(70) {
+        val (height, size) = nextFloat() to nextFloat()
+        Star(nextFloat(), height, .5f + .75f * size * size * size, (.2f + .6f * size * size) * (1 - .8f * height))
     }
 }
 
@@ -169,4 +218,26 @@ class Scene {
 fun Modifier.fading(): Modifier {
     val scene = LocalScene.current
     return graphicsLayer { alpha = scene.clarity }
+}
+
+/** For large writing in the sky. Where the sun is behind it, it is cut out of the sun. */
+@Composable
+fun Modifier.cutOut(): Modifier {
+    val scene = LocalScene.current
+    val color = LocalLight.current.inSun
+    var place by remember { mutableStateOf(Offset.Zero) }
+    var edge by remember { mutableFloatStateOf(0f) }
+    return onGloballyPositioned {
+        place = it.positionInRoot()
+        edge = it.findRootCoordinates().size.height.toFloat()
+    }.drawWithContent {
+        drawContent()
+        val sun = with(scene) { face(edge) } ?: return@drawWithContent
+        sun.translate(-place)
+        clipPath(sun) {
+            scene.inSun = color
+            this@drawWithContent.drawContent()
+            scene.inSun = null
+        }
+    }
 }

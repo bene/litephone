@@ -79,8 +79,8 @@ class Apps(private val context: Context) {
             ?.let { App(packageName, it.loadLabel(pm).toString().trim(), packageName) }
 
     companion object {
-        /** So many fit on the home screen without scrolling, and are still easy to hit. */
-        const val MOST = 8
+        /** So many fit on the home screen without scrolling, and are still easy to read and to hit. */
+        const val MOST = 16
 
         private const val CHOSEN = "chosen"
         private val five = Essential.entries.map { it.name }

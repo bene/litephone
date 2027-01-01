@@ -1,9 +1,7 @@
 package dev.bene.litephone.ui
 
-import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.annotation.DrawableRes
@@ -69,10 +67,13 @@ import androidx.core.content.ContextCompat
 fun Words(
     text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = LocalInk.current,
     maxLines: Int = Int.MAX_VALUE, smallest: TextUnit = TextUnit.Unspecified,
-) = BasicText(
-    text, modifier, style, overflow = TextOverflow.Ellipsis, maxLines = maxLines, color = { color },
-    autoSize = if (smallest.isSpecified) TextAutoSize.StepBased(smallest, style.fontSize, stepSize = .5.sp) else null,
-)
+) {
+    val scene = LocalScene.current
+    BasicText(
+        text, modifier, style, overflow = TextOverflow.Ellipsis, maxLines = maxLines, color = { scene.inSun ?: color },
+        autoSize = if (smallest.isSpecified) TextAutoSize.StepBased(smallest, style.fontSize, stepSize = .5.sp) else null,
+    )
+}
 
 /** Text to read, that gives way to a shorter [message] without moving what is below. */
 @Composable
@@ -108,7 +109,7 @@ fun Modifier.yielding(interaction: MutableInteractionSource): Modifier {
 @Composable
 fun RoundButton(
     @DrawableRes icon: Int, name: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    isOn: Boolean = false, state: String? = null, on: Color = LocalLight.current.horizon, size: Dp = 52.dp,
+    isOn: Boolean = false, state: String? = null, on: Color = LocalLight.current.sky, size: Dp = 52.dp,
 ) {
     val ink = LocalInk.current
     val interaction = remember { MutableInteractionSource() }
@@ -198,10 +199,4 @@ fun <T> broadcastValue(vararg actions: String, read: () -> T): State<T> {
         onDispose { context.unregisterReceiver(receiver) }
     }
     return value
-}
-
-tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

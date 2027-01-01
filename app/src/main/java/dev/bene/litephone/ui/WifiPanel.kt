@@ -122,7 +122,7 @@ fun WifiPanel(onBack: () -> Unit) {
                 val connected = stringResource(R.string.connected)
                 Line(
                     network.name, onClick = { if (hasPassword && !isKnown) asking = network else join(network, "") },
-                    ink = if (network.isConnected) LocalLight.current.horizon else LocalInk.current,
+                    ink = if (network.isConnected) LocalLight.current.sky else LocalInk.current,
                     ground = if (network.isConnected) LocalInk.current else Color.Transparent,
                     state = connected.takeIf { network.isConnected },
                     before = { Strength(network.strength, it) },
@@ -155,7 +155,7 @@ private fun Strength(strength: Float, color: Color, size: Dp = 26.dp) = Canvas(M
 private fun Toggle(isOn: Boolean, name: String, onChange: (Boolean) -> Unit) {
     val ink = LocalInk.current
     val track by animateColorAsState(if (isOn) ink else ink.copy(alpha = 2 * FAINT))
-    val knob by animateColorAsState(if (isOn) LocalLight.current.horizon else ink)
+    val knob by animateColorAsState(if (isOn) LocalLight.current.sky else ink)
     val place by animateDpAsState(if (isOn) 26.dp else 0.dp)
     Box(
         Modifier.clip(CircleShape).toggleable(isOn, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = name }

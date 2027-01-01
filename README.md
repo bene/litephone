@@ -1,14 +1,14 @@
 # Litephone
 
 Turns an Android phone into one that does a few things and nothing else: Phone, Messages, Contacts, Signal and
-WhatsApp, or up to eight apps of your own choice. All others are gone until you type in a key that you are shown once
-and can give away.
+WhatsApp, or up to 16 apps of your own choice. All others are gone until you type in a key that you are shown once and
+can give away.
 
 ![The home screen at dawn, in the middle of the day, at sunset and at night](docs/home.webp)
 
-The home screen is a sunrise: the time stands in the sky, and each app is a ring of light around the sun, with
-switches for torch, Wi-Fi and Bluetooth below. The colours are those of the hour outside, worked out from the clock
-and the time zone. A dot next to a name means there is something new.
+The home screen is a valley. Each app is a hill, the time stands in the sky above, and the switches for torch, Wi-Fi
+and Bluetooth are on the ground in front. Sun, moon and colours are those of the hour outside, worked out from the
+clock and the time zone. A dot next to a name means there is something new.
 
 ## Install
 
@@ -26,8 +26,9 @@ Nothing is locked until you have held *Hold to lock*. Before that, *Remove Litep
 ## Choose your apps
 
 Five are chosen to begin with: Phone, Messages, Contacts, Signal and WhatsApp. You can take any of them away and add
-others, up to eight in all, which is what fits on the home screen. They stand there in the order in which you tap
-them. To change your choice later, unlock the phone. Litephone remembers it for the next time.
+others, up to 16 in all. The home screen shows them all at once, in the order in which you tap them, and the fewer
+there are, the larger their names. To change your choice later, unlock the phone. Litephone remembers it for the next
+time.
 
 - Calls and text messages come in even without Phone and Messages. You can answer calls, and read texts in the
   notifications. There is just nothing on the home screen to call or write with.

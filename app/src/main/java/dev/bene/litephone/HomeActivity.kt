@@ -93,7 +93,7 @@ class HomeActivity : ComponentActivity() {
     private fun open(app: App): Boolean {
         val intent = app.launchIntent(packageManager) ?: return false
         return try {
-            // Its own ring has just filled the screen. Another movement on top would only be in the way.
+            // Its own hill has just filled the screen. Another movement on top would only be in the way.
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
             true
         } catch (_: RuntimeException) {

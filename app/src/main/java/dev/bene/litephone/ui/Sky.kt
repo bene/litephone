@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,12 +26,12 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.view.WindowCompat
+import dev.bene.litephone.Heavens
 import dev.bene.litephone.Place
-import dev.bene.litephone.Sun
 import java.util.TimeZone
 import kotlin.random.Random
 
+val LocalHeavens = compositionLocalOf<Heavens> { error("There is no sky here") }
 val LocalLight = compositionLocalOf<Light> { error("There is no sky here") }
 
 /** The colour to write in. */
@@ -46,19 +45,11 @@ fun Sky(content: @Composable BoxScope.() -> Unit) {
         System.currentTimeMillis() to TimeZone.getDefault()
     }
     val place = remember(now.second.id) { Place.of(now.second, context) }
-    val sun = remember(now, place) { Sun.at(now.first, place) }
-    val light = remember(sun) { Light.at(sun) }
+    val heavens = remember(now, place) { Heavens(now.first, place) }
+    val light = remember(heavens) { Light.at(heavens.sun) }
     val scene = remember { Scene() }
 
     LaunchedEffect(scene) { scene.night.animateTo(0f, tween(1_100)) }
-
-    val window = context.findActivity()?.window
-    if (window != null) SideEffect {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = light.ink() == light.dark
-        }
-    }
 
     val keyboard = WindowInsets.ime
     val grain = remember { grain() }
@@ -67,11 +58,13 @@ fun Sky(content: @Composable BoxScope.() -> Unit) {
     )
     Box(
         Modifier.fillMaxSize().drawBehind {
-            with(scene) { draw(sun, edge = size.height - keyboard.getBottom(this@drawBehind), wave?.value) }
+            with(scene) { draw(heavens, edge = size.height - keyboard.getBottom(this@drawBehind), wave?.value) }
             drawRect(grain)
         },
     ) {
-        CompositionLocalProvider(LocalScene provides scene, LocalLight provides light, LocalInk provides light.bright) { content() }
+        CompositionLocalProvider(
+            LocalScene provides scene, LocalHeavens provides heavens, LocalLight provides light, LocalInk provides light.ink,
+        ) { content() }
     }
 }
 

@@ -20,11 +20,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -51,19 +54,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
-import dev.bene.litephone.Apps
 import dev.bene.litephone.R
-import kotlin.math.pow
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * A page of words under the sky. The sun below is its one big button and carries the name of what it does, the
- * [action]. Without one it only just shows. [risen] says how far up it is, from 0 to 1. A page to type on is
- * [compact], as the keyboard takes half of it.
+ * A page of words under the sky. Below, a large sun comes up behind a few [hills]. It is the one big button of the page
+ * and carries the name of what it does, the [action]. Without one it only just shows. [risen] says how far up it is, from
+ * 0 to 1. A page to type on is [compact], as the keyboard takes half of it, and on a small phone every page is.
  *
- * With [lines], the page goes on as a long list, and leaves more room for it. Then [rings] is the number of rings.
+ * With [lines], the page goes on as a long list, and leaves more room for it.
  */
 @Composable
 fun Page(
@@ -76,46 +78,35 @@ fun Page(
     compact: Boolean = false,
     aside: @Composable () -> Unit = { },
     lines: (LazyListScope.() -> Unit)? = null,
-    rings: Int = Light.RINGS,
+    hills: Int = 3,
     content: @Composable ColumnScope.() -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val scene = LocalScene.current
-    val light = LocalLight.current
     val density = LocalDensity.current
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val isFocused by interaction.collectIsFocusedAsState()
 
+    val isCompact = compact || maxHeight < 800.dp
     val scroll = if (lines == null) rememberScrollState() else rememberLazyListState()
     val keyboard = WindowInsets.ime
     val isTyping by remember { derivedStateOf { keyboard.getBottom(density) > 0 } }
     val bar = if (isTyping) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val height = when {
-        action == null -> 24.dp
-        lines != null -> (maxHeight * .14f).coerceIn(84.dp, 128.dp)
-        isTyping -> lerp(52.dp, (maxHeight * .17f).coerceIn(60.dp, 92.dp), risen)
-        else -> lerp(64.dp, (maxHeight * .17f).coerceIn(96.dp, 156.dp), risen)
-    }
-    val spread = when {
-        action == null -> .7f
-        isTyping -> (maxHeight / 780.dp).coerceIn(.3f, .7f)
-        else -> (maxHeight / 915.dp).coerceIn(.6f, 1.2f)
-    } * lerp(.55f, 1f, risen)
-    val radius = (maxWidth * .61f).coerceAtMost(340.dp)
-    val reach = (if (lines == null) 104.dp else 78.dp) * spread
-    val most = if (lines == null) Light.RINGS else Apps.MOST
-    // Every ring is a little wider than the one inside it.
-    val sunrise = Sunrise(below = radius - bar - height, rings = List(rings) { radius + reach * (it / (most - 1f)).pow(1.4f) })
-    SunAt(if (isPressed || isFocused) sunrise.touched(0) else sunrise)
+    val scale = (maxHeight / 850.dp).coerceIn(.72f, 1.15f) * if (isTyping) .64f else if (lines != null) .76f else 1f
+    val width = maxWidth.value
+    val land = sunrise(width, bar.value, scale, hills, if (action == null) .05f else risen)
+    val sun = land.sun
+    Behind(if (isPressed || isFocused) land.copy(sun = sun.copy(radius = sun.radius + 9)) else land)
 
     val words = Modifier
         .fillMaxSize()
-        .padding(bottom = bar + height + reach)
+        .imePadding()
+        .padding(bottom = (land.skyline + (if (action == null) 0f else SUN * scale) + if (lines == null) 24 else 12).dp)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         .graphicsLayer { alpha = scene.clarity; compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
-            // Words fade out before they reach the light, or the clock above.
+            // Words fade out before they reach the sun, or the clock above.
             val fade = FADE.toPx()
             val edge = listOf(Color.Black, Color.Transparent)
             drawRect(Brush.verticalGradient(edge, size.height - fade), blendMode = BlendMode.DstIn)
@@ -126,12 +117,12 @@ fun Page(
             val back: @Composable () -> Unit = {
                 if (onBack != null) RoundButton(R.drawable.back, stringResource(R.string.back), onBack, size = 48.dp)
             }
-            if (!compact) back()
+            if (!isCompact) back()
             Row(
-                Modifier.fillMaxWidth().padding(top = if (compact) 8.dp else 32.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(top = if (isCompact) 8.dp else 32.dp, bottom = 8.dp),
                 Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
             ) {
-                if (compact) back()
+                if (isCompact) back()
                 Words(title, Type.title, Modifier.weight(1f).semantics { heading() }, maxLines = 1, smallest = 20.sp)
                 aside()
             }
@@ -149,21 +140,54 @@ fun Page(
 
     if (action != null) Box(
         Modifier
-            .disc(radius, maxWidth / 2, maxHeight + sunrise.below)
+            .fillMaxSize()
+            .imePadding()
+            .wrapContentSize(Alignment.BottomCenter, unbounded = true)
+            .offset(y = (2 * sun.radius - sun.top).dp)
+            .size((2 * sun.radius).dp)
             .clip(CircleShape)
             .run { if (onAction == null) this else clickable(interaction, indication = null, role = Role.Button, onClick = onAction) }
             .then(actionModifier),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Words(
-            action, Type.action,
-            Modifier.padding(top = height * .28f).graphicsLayer {
-                translationY = scene.fall.toPx()
-                alpha = scene.clarity * lerp(.55f, 1f, risen)
-            },
-            color = light.ink(),
-        )
+        // In the middle of what the hills leave of the sun, and as wide as that is
+        val middle = .47f * (sun.top - land.at(sun.x, width)).coerceAtLeast(1f)
+        Box(Modifier.size((2 * sqrt(.6f * middle * (2 * sun.radius - .6f * middle))).dp, (2 * middle).dp), Alignment.Center) {
+            Words(
+                action, Type.action,
+                Modifier.graphicsLayer {
+                    // It stays on the sun, wherever that is right now, and only shows once there is enough of it.
+                    val now = scene.sun ?: return@graphicsLayer
+                    translationX = (now.x - sun.x).dp.toPx()
+                    translationY = (sun.top - now.top).dp.toPx()
+                    alpha = scene.clarity * (1 - abs(sun.top - now.top) / 60).coerceIn(0f, 1f) * (middle / 9 - 2).coerceIn(0f, 1f)
+                },
+                LocalLight.current.inSun, maxLines = 1, smallest = 12.sp,
+            )
+        }
     }
+}
+
+/** How far the sun of a page comes up, in dp. */
+private const val SUN = 122f
+
+/** So many [hills] at the foot of a page, and behind them a large sun that has [risen] so far, from 0 to 1. */
+fun sunrise(width: Float, bar: Float, scale: Float, hills: Int, risen: Float): Land {
+    val steps = (hills - 1).coerceAtLeast(0)
+    val step = minOf(17f, 52f / steps.coerceAtLeast(1)) * scale
+    val ground = Hill(.3f * width, bar + 26 * scale, fall = 18 * scale, reach = .5f * width)
+    val skyline = ground.high + 22 * scale + steps * step
+    val radius = (.56f * width).coerceAtMost(300f)
+    return Land.of(
+        ridges = emptyList(),
+        List(hills) { i ->
+            Hill(
+                (.2f + .1f * sin(2.4f * i)) * width, skyline - i * step, 1.3f * step + 50 * scale, .46f * width,
+                Light.depth(i, hills.toFloat()), mist = .19f, misty = 60f,
+            )
+        },
+        ground, skyline, haze = 64 * scale, Disc(width / 2, skyline + scale * (-18 + (SUN + 18) * risen) - radius, radius),
+    )
 }
 
 /** Where words fade out at the edge of what can be scrolled. */

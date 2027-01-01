@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.bene.litephone.R
@@ -36,15 +37,20 @@ object Type {
     val title = style(44, 1.08f, 600, -.025f)
     val key = style(50, 1.2f, 600, 0f)
 
-    /** The names of the apps, and what the sun does on a page. */
-    val name = style(36, 1.2f, 600, -.015f)
+    /**
+     * The names of the apps. They have to be as wide as they were measured, in any size and any script. So there is no
+     * extra spacing, as Android also counts it for letters that it joins or leaves out.
+     */
+    val name = style(36, 1.2f, 600, 0f).copy(textMotion = TextMotion.Animated)
+    val note = style(15, 1.3f, 500, 0f).copy(textMotion = TextMotion.Animated)
+
+    /** What the sun does on a page. */
     val action = style(28, 1.2f, 600, -.012f)
 
     val line = style(22, 1.3f, 500, -.006f)
     val strong = style(20, 1.35f, 600, -.008f)
     val text = style(18, 1.45f, 450, 0f)
     val button = style(16, 1.3f, 600, 0f)
-    val note = style(15, 1.3f, 500, .004f)
 
     /** How tall digits and capitals are, as a part of the font size. */
     const val CAPITALS = .716f

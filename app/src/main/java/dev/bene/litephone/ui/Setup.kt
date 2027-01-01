@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -39,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -126,25 +125,26 @@ private fun Welcome(chosen: List<App>, missing: Set<App>, onChoose: () -> Unit, 
         }
     }
 
-    Bands(chosen) { bands ->
-        Box(
-            Modifier.fillMaxWidth().height(bands.horizon)
-                .padding(start = 24.dp, top = bands.top + 8.dp, end = 24.dp, bottom = 34.dp).fading(),
-            Alignment.BottomCenter,
-        ) {
+    val absent = stringResource(R.string.get_it)
+    val outdated = stringResource(R.string.no_updates)
+    fun note(app: App) = if (app in missing) absent else if (isOutdated(app)) outdated else null
+
+    Valley(chosen, ::note) { valley ->
+        Hills(valley, chosen, ::open, note = ::note)
+        InSky(valley) {
             val headline = stringArrayResource(R.array.headlines).getOrNull(chosen.size - 1)
-            Words(headline.orEmpty(), Type.headline.copy(textAlign = TextAlign.Center), smallest = 20.sp)
+            Words(
+                headline.orEmpty(), Type.headline.copy(textAlign = TextAlign.Center),
+                Modifier.semantics { traversalIndex = -1f }, maxLines = 2, smallest = 20.sp,
+            )
         }
-        val absent = stringResource(R.string.get_it)
-        val outdated = stringResource(R.string.no_updates)
-        Rings(bands, ::open, note = { if (it in missing) absent else if (isOutdated(it)) outdated else null })
-        Foot(bands) {
+        OnGround(valley) {
             val choose = stringResource(R.string.choose_apps)
-            val sun = LocalLight.current.sun
-            if (onLock == null) Pill(choose, onChoose, isFilled = true, on = sun)
+            val ground = LocalLight.current.ground
+            if (onLock == null) Pill(choose, onChoose, isFilled = true, on = ground)
             else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RoundButton(R.drawable.edit, choose, onChoose)
-                Pill(stringResource(R.string.lock_this_phone), onLock, isFilled = true, on = sun)
+                Pill(stringResource(R.string.lock_this_phone), onLock, isFilled = true, on = ground)
             }
         }
     }

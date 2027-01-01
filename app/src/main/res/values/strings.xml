@@ -49,6 +49,14 @@
         <item>Six things.\nNothing else.</item>
         <item>Seven things.\nNothing else.</item>
         <item>Eight things.\nNothing else.</item>
+        <item>Nine things.\nNothing else.</item>
+        <item>Ten things.\nNothing else.</item>
+        <item>Eleven things.\nNothing else.</item>
+        <item>Twelve things.\nNothing else.</item>
+        <item>Thirteen things.\nNothing else.</item>
+        <item>Fourteen things.\nNothing else.</item>
+        <item>Fifteen things.\nNothing else.</item>
+        <item>Sixteen things.\nNothing else.</item>
     </string-array>
     <string name="get_it">Not installed. Tap to get it.</string>
     <string name="no_updates">Gets no updates. Tap to fix it.</string>
@@ -56,12 +64,12 @@
     <string name="lock_this_phone">Lock this phone</string>
 
     <string name="your_apps">Your apps</string>
-    <string name="your_apps_hint">Up to eight, in the order you tap them. All others are hidden, and keep their data.</string>
-    <string name="chosen">%1$d of %2$d</string>
-    <string name="place">Number %d</string>
+    <string name="your_apps_hint">Up to %s, in the order you tap them. All others are hidden, and keep their data.</string>
+    <string name="chosen">%1$s of %2$s</string>
+    <string name="place">Number %s</string>
     <string name="not_chosen">Not chosen</string>
     <string name="not_installed">Not installed</string>
-    <string name="too_many">Eight at most. Remove one first.</string>
+    <string name="too_many">You have %s. Remove one first.</string>
     <string name="done">Done</string>
 
     <string name="before_locking">Before you lock</string>

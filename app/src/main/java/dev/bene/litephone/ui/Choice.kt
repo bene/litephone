@@ -41,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Which apps stay when the phone is locked. Each one that is chosen adds a ring to the sun and shows the colour it
+ * Which apps stay when the phone is locked. Each one that is chosen adds a hill to the land below and shows the colour it
  * will have on the home screen. The order there is the one in which they are tapped here.
  */
 @Composable
@@ -67,7 +67,7 @@ fun Choice(all: List<App>, chosen: List<App>, missing: Set<App>, onChange: (List
     Page(
         stringResource(R.string.your_apps), onDone,
         stringResource(R.string.done).takeIf { chosen.isNotEmpty() }, onDone,
-        compact = true, rings = chosen.size.coerceAtLeast(1),
+        compact = true, hills = chosen.size,
         aside = { if (hasRoom) Words(stringResource(R.string.chosen, chosen.size, Apps.MOST), Type.line) },
         lines = {
             items(apps, key = { it.id }) { app ->
@@ -75,7 +75,7 @@ fun Choice(all: List<App>, chosen: List<App>, missing: Set<App>, onChange: (List
                     AppLine(
                         app, chosen.indexOfFirst { it.id == app.id } + 1, chosen.size,
                         note = when (app) {
-                            refused -> stringResource(R.string.too_many)
+                            refused -> stringResource(R.string.too_many, Apps.MOST)
                             in missing -> stringResource(R.string.not_installed)
                             else -> null
                         },
@@ -85,7 +85,7 @@ fun Choice(all: List<App>, chosen: List<App>, missing: Set<App>, onChange: (List
                 }
             }
         },
-    ) { Paragraph(stringResource(R.string.your_apps_hint), Modifier.padding(top = 4.dp, bottom = 16.dp)) }
+    ) { Paragraph(stringResource(R.string.your_apps_hint, Apps.MOST), Modifier.padding(top = 4.dp, bottom = 16.dp)) }
 }
 
 /** An app with its [number] on the home screen, or 0 if it is not one of the chosen. Then it can be [isFaint]. */
@@ -93,18 +93,16 @@ fun Choice(all: List<App>, chosen: List<App>, missing: Set<App>, onChange: (List
 private fun AppLine(
     app: App, number: Int, of: Int, note: String?, isFaint: Boolean, onClick: () -> Unit, icon: @Composable (Color) -> Unit,
 ) {
-    val light = LocalLight.current.among(of)
     val isChosen = number > 0
-    val ring = if (isChosen) of - number else 0
-    val ground by animateColorAsState(if (isChosen) light.ring(ring) else light.sun.copy(alpha = 0f))
-    val ink by animateColorAsState(if (isChosen) light.ink(ring) else LocalInk.current)
+    val hill = LocalLight.current.hill(number - 1, of)
+    val ground by animateColorAsState(if (isChosen) hill else hill.copy(alpha = 0f))
     val strength by animateFloatAsState(if (isFaint && !isChosen) .5f else 1f)
     Box(Modifier.alpha(strength)) {
         Line(
-            app.name, onClick, ink, ground, note, role = Role.Checkbox,
+            app.name, onClick, ground = ground, note = note, role = Role.Checkbox,
             state = if (isChosen) stringResource(R.string.place, number) else stringResource(R.string.not_chosen),
             before = icon,
-            after = {
+            after = { ink ->
                 val filling = if (isChosen) ink else ink.copy(alpha = FAINT)
                 Box(Modifier.size(30.dp).background(filling, CircleShape).clearAndSetSemantics { }, Alignment.Center) {
                     if (isChosen) Words("$number", Type.button, color = ground)

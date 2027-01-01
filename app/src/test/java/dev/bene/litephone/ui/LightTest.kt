@@ -19,33 +19,31 @@ class LightTest {
         contrast(background, ink).let { assertTrue("$it at $moment", it >= least) }
 
     @Test
-    fun `text is readable all over the sky`() = always { light, moment ->
-        for (height in 0..4) assertReadable(4.5f, lerp(light.top, light.horizon, height / 4f), light.bright, moment)
+    fun `text is readable in the sky`() = always { light, moment ->
+        for (height in 0..4) assertReadable(4.5f, lerp(light.top, light.sky, height / 4f), light.ink, moment)
     }
 
-    /** The clock is large, and stands where the first ring already lights up the sky. */
+    /** The clock is large, and stands a little lower. */
     @Test
-    fun `the clock is readable at the horizon`() = always { light, moment ->
-        assertReadable(3f, lerp(light.horizon, light.ring(Light.RINGS - 1), .45f), light.bright, moment)
-    }
+    fun `the clock is readable near the horizon`() = always { light, moment -> assertReadable(3f, light.low, light.ink, moment) }
 
-    /** The names are large too. In the minutes when they turn from bright to dark, not much more than this is possible. */
+    /** The names are large too. The mist below them makes their hills a little lighter. */
     @Test
-    fun `names are readable on every ring`() = always { light, moment ->
-        for (rings in 1..Apps.MOST) for (ring in 0 until rings) for (strength in listOf(0f, .12f, .25f)) {
-            val among = light.among(rings)
-            assertReadable(3.4f, among.lit(ring, strength), among.ink(ring), "$moment, ring $ring of $rings")
+    fun `names are readable on every hill`() = always { light, moment ->
+        for (count in 1..Apps.MOST) for (hill in 0 until count) for (mist in listOf(0f, .04f, .08f)) {
+            assertReadable(3f, light.land(Light.depth(hill, count.toFloat()) - mist), light.ink, "$moment, hill $hill of $count")
         }
     }
 
-    /** From the sun outwards, whatever the number of rings, and with fewer than five, as if the outer ones were missing. */
     @Test
-    fun `the colours are spread among the rings`() = always { light, moment ->
-        for (rings in 1..Apps.MOST) {
-            val among = light.among(rings)
-            assertEquals(moment, light.sun, among.ring(0))
-            if (rings >= Light.RINGS) assertClose(light.ring(Light.RINGS - 1), among.ring(rings - 1), moment)
-            else for (ring in 0 until rings) assertClose(light.ring(ring), among.ring(ring), moment)
+    fun `what is cut out of the sun is readable`() = always { light, moment ->
+        for (color in listOf(light.sun, light.sunBelow)) assertReadable(3.5f, color, light.inSun, moment)
+    }
+
+    @Test
+    fun `hills are darker the nearer they are`() = always { light, moment ->
+        for (count in 2..Apps.MOST) for (hill in 1 until count) {
+            assertTrue("$moment, hill $hill of $count", contrast(light.hill(hill, count), Color.White) > contrast(light.hill(hill - 1, count), Color.White))
         }
     }
 
@@ -53,9 +51,11 @@ class LightTest {
     fun `the light changes without jumps`() = evenings.forEach { evening ->
         altitudes.zipWithNext { before, after ->
             val (a, b) = Light.at(before, evening) to Light.at(after, evening)
-            assertClose(a.top, b.top, "sky at $after")
-            assertClose(a.horizon, b.horizon, "horizon at $after")
-            for (ring in 0 until Light.RINGS) assertClose(a.ring(ring), b.ring(ring), "ring at $after")
+            assertClose(a.top, b.top, "top at $after")
+            assertClose(a.sky, b.sky, "sky at $after")
+            assertClose(a.low, b.low, "low at $after")
+            assertClose(a.sunBelow, b.sunBelow, "sun at $after")
+            for (depth in 0..4) assertClose(a.land(depth / 4f), b.land(depth / 4f), "land at $after")
         }
     }
 

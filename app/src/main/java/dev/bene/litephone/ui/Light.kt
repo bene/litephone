@@ -4,43 +4,43 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import dev.bene.litephone.Sun
+import dev.bene.litephone.Position
 import kotlin.math.sin
 
-/** The colours of one moment of the day, spread among so many [rings] around the sun, which is one of them. */
+/** The colours of one moment of the day. */
 @Immutable
-class Light private constructor(private val colors: List<Color>, private val rings: Float = RINGS.toFloat()) {
-    /** The sky, from the top of the screen down to the horizon. It is always deep enough for [bright] writing. */
+class Light private constructor(private val colors: List<Color>) {
+    /** The sky, from the top of the screen down to the horizon. Only there it is too bright to write on. */
     val top get() = colors[0]
-    val horizon get() = colors[1]
+    val sky get() = colors[1]
+    val low get() = colors[2]
+    val horizon get() = colors[3]
 
-    val sun get() = colors[6]
+    val ground get() = colors[7]
 
-    val bright get() = colors[7]
-    val dark get() = colors[8]
+    /** The sun from its upper edge to its lower one, or at night the moon, and the light around it. */
+    val sun get() = colors[8]
+    val sunBelow get() = colors[9]
+    val glow get() = colors[10]
 
-    /** The same light for another number of rings. More than five get colours in between, fewer do without the outer ones. */
-    fun among(rings: Float) = Light(colors, rings.coerceAtLeast(RINGS.toFloat()))
-    fun among(rings: Int) = among(rings.toFloat())
+    /** To write with. What is written on the sun is cut out of it, so that one sees the sky. */
+    val ink get() = colors[11]
+    val inSun get() = sky
 
-    /** The colour of a ring. They are counted from the sun outwards, and the sun itself is 0. */
-    fun ring(ring: Int): Color {
-        val place = (RINGS - 1) * (1 - ring / (rings - 1)).coerceAtLeast(0f)
-        val outer = place.toInt().coerceAtMost(RINGS - 2)
-        return lerp(colors[2 + outer], colors[3 + outer], place - outer)
+    /** The land, from the haze at the horizon, 0, to the [ground] in front, 1. */
+    fun land(depth: Float): Color {
+        val place = depth.coerceIn(0f, 1f) * 4
+        val far = place.toInt().coerceAtMost(3)
+        return lerp(colors[3 + far], colors[4 + far], place - far)
     }
 
-    /** Every ring is lit from behind by the next one, with this [strength] where it begins and 0 at its outer edge. */
-    fun lit(ring: Int, strength: Float) = lerp(ring(ring), if (ring == 0) lerp(sun, bright, .6f) else ring(ring - 1), strength)
-
-    /** What to write with on a ring: whichever is easier to read. */
-    fun ink(ring: Int = 0) = lit(ring, .12f).let { if (contrast(it, bright) >= contrast(it, dark)) bright else dark }
+    /** The colour of one of so many hills. They are counted from far to near, and dark enough to write on. */
+    fun hill(hill: Int, count: Int) = land(depth(hill, count.toFloat()))
 
     companion object {
-        /** For so many rings there is a colour. */
-        const val RINGS = 5
+        fun depth(hill: Int, count: Float) = .5f + .5f * hill / count.coerceAtLeast(1f)
 
-        fun at(sun: Sun) = at(sun.altitude, evening(sun.azimuth))
+        fun at(sun: Position) = at(sun.altitude, evening(sun.azimuth))
 
         /** With the sun at [altitude] degrees. [evening] goes from 0 before noon to 1 after it. */
         fun at(altitude: Float, evening: Float) =
@@ -56,7 +56,7 @@ fun contrast(a: Color, b: Color): Float {
     return maxOf(one, other) / minOf(one, other)
 }
 
-/** Sky at the top and at the horizon, five rings with the sun as the last, bright and dark writing. */
+/** Four colours of the sky, four of the land, three of the sun, and the writing. */
 private class Moment(val altitude: Float, vararg colors: Long) {
     val colors = colors.map { Color(0xFF000000 or it) }
 }
@@ -68,27 +68,41 @@ private fun List<Moment>.at(altitude: Float): List<Color> {
     return from.colors.zip(to.colors) { a, b -> lerp(a, b, way) }
 }
 
-private val night = Moment(-18f, 0x04050D, 0x080B1C, 0x0F1738, 0x182553, 0x27407F, 0x3F65B2, 0x86AAF0, 0xDFE7FF, 0x060B24)
-private val day = Moment(16f, 0x0A4FD0, 0x1B6BE4, 0x54A4FD, 0x86C4FF, 0xC1E4FD, 0xFBF5DA, 0xFFE07A, 0xFFFFFF, 0x041D4A)
+private val night = Moment(-18f, 0x03040B, 0x070C24, 0x121B48, 0x30428E, 0x3D50A0, 0x27367F, 0x141B4C, 0x050817,
+    0xF3F5FF, 0xC6D2FF, 0x5D78DC, 0xE6ECFF)
+private val day = Moment(16f, 0x0747CC, 0x1363E0, 0x388FF6, 0xC4ECF8, 0x84D0C4, 0x1B867D, 0x075B5A, 0x04272F,
+    0xFFF7D2, 0xFFE885, 0x5AA6FF, 0xFFFFFF)
 
 private val mornings = listOf(
     night,
-    Moment(-12f, 0x070A20, 0x141A45, 0x262A68, 0x43398A, 0x754C9F, 0xC784B8, 0xF7B9C0, 0xEEE9FF, 0x150A35),
-    Moment(-6f, 0x141A4C, 0x3B3580, 0x673B90, 0xA04188, 0xE8798F, 0xFBA18A, 0xFFD3A6, 0xFFF0EA, 0x2C0B3A),
-    Moment(-1f, 0x26348C, 0x5548A0, 0x94569F, 0xDC7596, 0xFF9A86, 0xFFBF8F, 0xFFE3AE, 0xFFFFFF, 0x280F42),
-    Moment(4f, 0x2F55C4, 0x5C6CD0, 0x9C8AE6, 0xE6A2D2, 0xFFBDB4, 0xFFD9A8, 0xFFF1C2, 0xFFFFFF, 0x1D1248),
-    Moment(9f, 0x1B51CB, 0x3E69DA, 0x7F9CF6, 0xBDB0F2, 0xF4C6E2, 0xFFDFC0, 0xFFEEA8, 0xFFFFFF, 0x0F174A),
+    Moment(-12f, 0x060819, 0x121240, 0x34296F, 0x7A55A0, 0x7C58A6, 0x47357F, 0x201C4E, 0x09091F,
+        0xF7EDFF, 0xD9C2FF, 0x8A5FC0, 0xEDE8FF),
+    Moment(-6f, 0x10174A, 0x352F80, 0x8A4D9C, 0xF29E92, 0xDC8698, 0x854593, 0x3C2B70, 0x100E34,
+        0xFFE9D0, 0xFFC79A, 0xF08A8A, 0xFFF1EE),
+    Moment(-1f, 0x1C2C8C, 0x5449B2, 0xBA6ABA, 0xFFC2A2, 0xEE9FA4, 0x9F4E9C, 0x563987, 0x151042,
+        0xFFF4D8, 0xFFD595, 0xFF9672, 0xFFF8F3),
+    Moment(4f, 0x2450BE, 0x4E62C6, 0x947CD6, 0xFFD8BE, 0xD3A6C6, 0x6D61B6, 0x35458E, 0x0F1A48,
+        0xFFF8E0, 0xFFE3A6, 0xFFB59A, 0xFFFFFF),
+    Moment(9f, 0x1450C6, 0x2868D8, 0x5490EA, 0xFFEBD2, 0x9DC2E2, 0x3272B4, 0x174F86, 0x082544,
+        0xFFF9DC, 0xFFEA9E, 0x8DB6FF, 0xFFFFFF),
     day,
 )
 
 private val evenings = listOf(
     night,
-    Moment(-12f, 0x060619, 0x0F1036, 0x1B1C5C, 0x2F2B86, 0x5341B4, 0x9474E6, 0xC4A8FF, 0xEBE6FF, 0x10083A),
-    Moment(-6f, 0x0B0626, 0x23104F, 0x42197A, 0x7A2190, 0xB52A86, 0xF5617F, 0xFFA48B, 0xFFEAF3, 0x2A0330),
-    Moment(-.5f, 0x150522, 0x3D0B45, 0x7D1450, 0xC02440, 0xF4602F, 0xFF9433, 0xFFC95A, 0xFFE9D6, 0x34071A),
-    Moment(3f, 0x42103A, 0x7C1F3F, 0xB93438, 0xEC6A34, 0xFC9238, 0xFFB44A, 0xFFDB7E, 0xFFF0E0, 0x360A18),
-    Moment(7f, 0x7C2350, 0xB84040, 0xEA7C3E, 0xFB9F42, 0xFFBA4E, 0xFFD46C, 0xFFEDA6, 0xFFF6EA, 0x3A0D14),
-    Moment(9.5f, 0x50389A, 0xA34C84, 0xF0907A, 0xFFB074, 0xFFC97C, 0xFFE08C, 0xFFF0B0, 0xFFFFFF, 0x2C1030),
-    Moment(12.5f, 0x2A4CC0, 0x6A60C0, 0xA596EC, 0xE8A4CC, 0xFFBFA4, 0xFFDC98, 0xFFEC9E, 0xFFFFFF, 0x1A1444),
+    Moment(-12f, 0x06051A, 0x15103F, 0x46258A, 0x9A4FC0, 0x8C4CB8, 0x512D90, 0x271A5C, 0x090720,
+        0xF4E4FF, 0xD9AEFF, 0x8A50D8, 0xF0E8FF),
+    Moment(-6f, 0x0C0728, 0x351058, 0xA02478, 0xFF6E64, 0xE0506E, 0x8C2069, 0x411250, 0x0F051E,
+        0xFFE2C8, 0xFFA98A, 0xF2487E, 0xFFEDEA),
+    Moment(-.5f, 0x1C093E, 0x6B1463, 0xDE3F48, 0xFFA24C, 0xF2703E, 0xB0294A, 0x5E1446, 0x19051F,
+        0xFFEFC4, 0xFFC15A, 0xFF6E34, 0xFFF2E2),
+    Moment(3f, 0x30206E, 0x842A72, 0xE35A44, 0xFFBC5E, 0xF79448, 0xBB3B3E, 0x6A2143, 0x200C22,
+        0xFFF0C0, 0xFFC858, 0xFF8A3A, 0xFFF6E8),
+    Moment(7f, 0x3A3C98, 0x7C5298, 0xCC786C, 0xFFD27E, 0xF6B25A, 0xB0522E, 0x67323A, 0x231826,
+        0xFFF2C2, 0xFFD160, 0xFFA648, 0xFFFAF0),
+    Moment(9.5f, 0x2A4CAE, 0x5664B2, 0xA083B4, 0xFFDD98, 0xF2C66C, 0xA3692C, 0x5A4A3C, 0x1A2329,
+        0xFFF5C8, 0xFFDC6E, 0xFFC46A, 0xFFFDF5),
+    Moment(12.5f, 0x0F4DC4, 0x2468D0, 0x4C90DE, 0xFFF0C4, 0xC0D68C, 0x468348, 0x1F5E4A, 0x0A2D2D,
+        0xFFF8CF, 0xFFE67E, 0xF2D48A, 0xFFFFFF),
     day,
 )
