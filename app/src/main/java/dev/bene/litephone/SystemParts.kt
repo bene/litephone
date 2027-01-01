@@ -29,6 +29,7 @@ class SystemParts(private val context: Context) {
         add("com.android.server.telecom") // Places every call that starts outside the phone app,
         addAll(screensFor(Intent("com.android.internal.telecom.action.CALL_TRAMPOLINE"))) // since Android 17 with this
         add("com.android.stk") // Questions from the SIM card
+        addAll(gestures()) // Swiping home
 
         // The emergency dialer, emergency alerts, the SOS gesture on the power button, medical info
         addAll(screensFor(Intent("com.android.phone.EmergencyDialer.DIAL")))
@@ -60,7 +61,7 @@ class SystemParts(private val context: Context) {
 
         addAll(screensFor(Intent(Settings.ACTION_SETTINGS)))
         WebView.getCurrentWebViewPackage()?.let { add(it.packageName) }
-        addAll(screensFor(homeIntent)) // Android draws its gestures with the launcher that came with the phone
+        addAll(screensFor(homeIntent)) // The launcher that came with the phone, should gestures() not have found it
 
         // Without their keyboard, screen reader or voice control, somebody may not be able to use the phone at all.
         context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.forEach { add(it.packageName) }
@@ -82,11 +83,20 @@ class SystemParts(private val context: Context) {
 
     /** Some phones (Samsung) show calls in a separate app, not in the dialer. */
     private fun callScreens() = packages(
-        pm.queryIntentServices(
-            Intent("android.telecom.InCallService"),
-            ANY or PackageManager.MATCH_SYSTEM_ONLY or PackageManager.GET_META_DATA,
-        ).filter { it.serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI") == true }
+        servicesFor(Intent("android.telecom.InCallService"), PackageManager.GET_META_DATA)
+            .filter { it.serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI") == true }
     )
+
+    /**
+     * The launcher that came with the phone draws the gestures at the lower edge, and swiping home goes by way of its
+     * recent apps. Holding does not keep them open, as lock task mode switches them off. On some Android versions a key
+     * on a keyboard still opens them, but only allowed apps start from there. The launcher is found by this service,
+     * because Settings counts as a home screen too.
+     */
+    private fun gestures() = packages(servicesFor(Intent("android.intent.action.QUICKSTEP_SERVICE")))
+
+    private fun servicesFor(intent: Intent, more: Int = 0) =
+        pm.queryIntentServices(intent, ANY or PackageManager.MATCH_SYSTEM_ONLY or more)
 
     private fun packages(found: List<ResolveInfo>) =
         found.map { (it.activityInfo ?: it.serviceInfo).packageName }
