@@ -6,14 +6,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -45,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -130,8 +121,10 @@ fun WifiPanel(onBack: () -> Unit) {
                 val isKnown = network.savedId != null && failed != network.name
                 val connected = stringResource(R.string.connected)
                 Line(
-                    network.name, isOn = network.isConnected, state = connected.takeIf { network.isConnected },
-                    onClick = { if (hasPassword && !isKnown) asking = network else join(network, "") },
+                    network.name, onClick = { if (hasPassword && !isKnown) asking = network else join(network, "") },
+                    ink = if (network.isConnected) LocalLight.current.horizon else LocalInk.current,
+                    ground = if (network.isConnected) LocalInk.current else Color.Transparent,
+                    state = connected.takeIf { network.isConnected },
                     before = { Strength(network.strength, it) },
                     after = { if (hasPassword && !isKnown) Icon(R.drawable.lock, it, size = 20.dp) },
                 )
@@ -141,36 +134,6 @@ fun WifiPanel(onBack: () -> Unit) {
                 before = { Icon(R.drawable.plus, it, size = 26.dp) },
             )
         }
-    }
-}
-
-/** One of several things to choose from. The one that [isOn] is filled. */
-@Composable
-private fun Line(
-    text: String, onClick: () -> Unit, isOn: Boolean = false, state: String? = null,
-    before: @Composable (Color) -> Unit = { }, after: @Composable (Color) -> Unit = { },
-) {
-    val ink = LocalInk.current
-    val color = if (isOn) LocalLight.current.horizon else ink
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .yielding(interaction)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { if (state != null) stateDescription = state }
-            .drawBehind {
-                // Reaches into the margin, so that all lines begin at the same edge.
-                val margin = 16.dp.toPx()
-                if (isOn) drawRoundRect(ink, Offset(-margin, 0f), Size(size.width + 2 * margin, size.height), CornerRadius(size.height / 2))
-            }
-            .heightIn(min = 60.dp)
-            .padding(vertical = 8.dp),
-        Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
-    ) {
-        before(color)
-        Words(text, Type.line, Modifier.weight(1f), color, maxLines = 1)
-        after(color)
     }
 }
 

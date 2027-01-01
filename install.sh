@@ -104,7 +104,7 @@ phone am start -n "$APP/.SetupActivity" >/dev/null 2>&1
 
 if [ -z "$owner" ]; then
     say "" "Done. Nothing is locked yet. Add your accounts again, set everything up the way you want to keep it," \
-        "and lock the phone in the Litephone app when you are ready. The README has a checklist."
+        "and choose your apps in Litephone. Lock the phone there when you are ready. The README has a checklist."
 else
     say "" "Litephone is up to date."
 fi

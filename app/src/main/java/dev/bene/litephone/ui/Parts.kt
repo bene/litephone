@@ -16,7 +16,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -135,7 +143,39 @@ fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, isFil
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (isFilled) 24.dp else 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Words(text, if (isFilled) Type.strong else Type.button, color = if (isFilled) on else ink, maxLines = 1) }
+    ) { Words(text, if (isFilled) Type.strong else Type.button, color = if (isFilled) on else ink, maxLines = 1, smallest = 10.sp) }
+}
+
+/** One of several things to choose from. One that is on has a [ground] of its own. A [note] below says more about it. */
+@Composable
+fun Line(
+    text: String, onClick: () -> Unit, ink: Color = LocalInk.current, ground: Color = Color.Transparent,
+    note: String? = null, state: String? = null, role: Role = Role.Button,
+    before: @Composable (Color) -> Unit = { }, after: @Composable (Color) -> Unit = { },
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .yielding(interaction)
+            .clickable(interaction, indication = null, role = role, onClick = onClick)
+            .semantics { if (state != null) stateDescription = state }
+            .drawBehind {
+                // Reaches into the margin, so that all lines begin at the same edge.
+                val margin = 16.dp.toPx()
+                drawRoundRect(ground, Offset(-margin, 0f), Size(size.width + 2 * margin, size.height), CornerRadius(size.height / 2))
+            }
+            .heightIn(min = 60.dp)
+            .padding(vertical = 8.dp),
+        Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
+    ) {
+        before(ink)
+        Column(Modifier.weight(1f)) {
+            Words(text, Type.line, Modifier.fillMaxWidth(), ink, maxLines = 2)
+            if (note != null) Words(note, Type.note, color = ink)
+        }
+        after(ink)
+    }
 }
 
 /** How much ink there is in the ground of a button, a field or anything else that is not on. */

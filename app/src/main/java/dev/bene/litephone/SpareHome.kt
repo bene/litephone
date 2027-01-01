@@ -28,15 +28,15 @@ class SpareHome(private val context: Context) {
         })
     }
 
-    fun view(apps: Collection<Essential>, onOpen: (Essential) -> Unit, onKey: (typed: String, say: (Int) -> Unit) -> Unit): View {
+    fun view(apps: List<App>, onOpen: (App) -> Unit, onKey: (typed: String, say: (Int) -> Unit) -> Unit): View {
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        fun button(label: Int, onClick: () -> Unit) =
-            column.addView(Button(context).apply { setText(label); setOnClickListener { onClick() } })
+        fun button(label: String, onClick: () -> Unit) =
+            column.addView(Button(context).apply { text = label; setOnClickListener { onClick() } })
 
-        apps.forEach { app -> button(app.label) { onOpen(app) } }
+        apps.forEach { app -> button(app.name) { onOpen(app) } }
         val key = EditText(context).apply { setHint(R.string.key) }
         column.addView(key)
-        button(R.string.unlock) { onKey(key.text.toString()) { key.error = context.getString(it) } }
+        button(context.getString(R.string.unlock)) { onKey(key.text.toString()) { key.error = context.getString(it) } }
         return ScrollView(context).apply { fitsSystemWindows = true; addView(column) }
     }
 

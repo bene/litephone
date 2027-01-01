@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import dev.bene.litephone.App
+import dev.bene.litephone.Apps
 import dev.bene.litephone.Essential
 import dev.bene.litephone.Key
 import dev.bene.litephone.Lockdown
@@ -52,13 +56,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Step { Welcome, Checklist, Guardian, ShowKey }
+private enum class Step { Welcome, Choice, Checklist, Guardian, ShowKey }
 
 /** Everything before the lock. [visit] changes whenever the person comes back, for example from the Play Store. */
 @Composable
 fun Setup(lockdown: Lockdown, visit: Int, onLocked: () -> Unit) {
+    val context = LocalContext.current
+    val apps = remember { Apps(context) }
     val isOwner = remember(visit) { lockdown.isOwner }
     var step by remember { mutableStateOf(Step.Welcome) }
+    var chosen by remember(visit) { mutableStateOf(apps.chosen) }
+    var all by remember { mutableStateOf(emptyList<App>()) }
+    val missing = remember(visit, chosen, all) { (chosen + all.filter { it.essential != null }).filterNot(apps::isInstalled).toSet() }
+    LaunchedEffect(visit) { all = withContext(Dispatchers.Default) { apps.all() } }
+
+    /** Kept at once, as a call may come in between. Whoever takes all away and leaves it at that keeps the last one. */
+    fun choose(some: List<App>) {
+        chosen = some
+        if (some.isNotEmpty()) apps.chosen = some
+    }
     // Stays the same until the phone is locked, or the key that was written down might not be the one that counts.
     val key = rememberSaveable { Key.create() }
 
@@ -67,66 +83,82 @@ fun Setup(lockdown: Lockdown, visit: Int, onLocked: () -> Unit) {
             Paragraph(stringResource(R.string.not_owner), Modifier.padding(top = 12.dp))
         } else Pages(step) { shown ->
             when (shown) {
-                Step.Welcome -> Welcome(visit, onLock = { step = Step.Checklist })
+                Step.Welcome -> Welcome(
+                    chosen, missing, onChoose = { step = Step.Choice },
+                    onLock = { step = Step.Checklist }.takeIf { apps.isDecided && !missing.containsAll(chosen) },
+                )
+                Step.Choice -> Choice(all, chosen, missing, onChange = ::choose, onDone = {
+                    choose(chosen)
+                    chosen = apps.chosen
+                    step = Step.Welcome
+                })
                 Step.Checklist -> Checklist(
-                    lockdown, onGuardian = { step = Step.Guardian }, onShowKey = { step = Step.ShowKey }, onBack = { step = Step.Welcome },
+                    lockdown, hasAlarm = remember(chosen) { chosen.any(apps::isAlarmClock) },
+                    onGuardian = { step = Step.Guardian }, onShowKey = { step = Step.ShowKey }, onBack = { step = Step.Welcome },
                 )
                 Step.Guardian -> Guardian(lockdown, onBack = { step = Step.Checklist })
-                Step.ShowKey -> ShowKey(lockdown, key, onLocked, onBack = { step = Step.Checklist })
+                Step.ShowKey -> ShowKey(lockdown, key, chosen - missing, onLocked, onBack = { step = Step.Checklist })
             }
         }
     }
 }
 
-/** Already looks and works like the home screen, so that each app can be opened and set up from here. */
+/**
+ * Already looks and works like the home screen, so that each app can be opened and set up from here. Without [onLock],
+ * the apps have to be chosen first.
+ */
 @Composable
-private fun Welcome(visit: Int, onLock: () -> Unit) {
+private fun Welcome(chosen: List<App>, missing: Set<App>, onChoose: () -> Unit, onLock: (() -> Unit)?) {
     val context = LocalContext.current
     val parts = remember { SystemParts(context) }
-    val found = remember(visit) { Essential.entries.associateWith { it.find(context) } }
 
-    fun isFromElsewhere(app: Essential) =
-        found[app].let { app.storePage != null && it != null && parts.installerOf(it) != "com.android.vending" }
+    /** Signal and WhatsApp stop working if they are not from the Play Store. */
+    fun isOutdated(app: App) = app.essential in setOf(Essential.Signal, Essential.WhatsApp) &&
+        app !in missing && parts.installerOf(app.packageName) != "com.android.vending"
 
-    fun open(app: Essential): Boolean {
-        val intent = found[app]?.takeUnless { isFromElsewhere(app) }?.let { app.launchIntent(context.packageManager, it) }
+    fun open(app: App): Boolean {
+        val intent = if (app in missing || isOutdated(app)) app.storePage else app.launchIntent(context.packageManager)
         return try {
-            context.startActivity(intent ?: app.storePage ?: return false)
+            context.startActivity(intent ?: return false)
             true
         } catch (_: RuntimeException) {
             false // No Play Store on this phone
         }
     }
 
-    Bands(Essential.entries) { bands ->
+    Bands(chosen) { bands ->
         Box(
             Modifier.fillMaxWidth().height(bands.horizon)
                 .padding(start = 24.dp, top = bands.top + 8.dp, end = 24.dp, bottom = 34.dp).fading(),
             Alignment.BottomCenter,
-        ) { Words(stringResource(R.string.headline), Type.headline.copy(textAlign = TextAlign.Center), smallest = 20.sp) }
-        val missing = stringResource(R.string.not_installed)
-        val absent = stringResource(R.string.not_here)
+        ) {
+            val headline = stringArrayResource(R.array.headlines).getOrNull(chosen.size - 1)
+            Words(headline.orEmpty(), Type.headline.copy(textAlign = TextAlign.Center), smallest = 20.sp)
+        }
+        val absent = stringResource(R.string.get_it)
         val outdated = stringResource(R.string.no_updates)
-        Rings(bands, ::open, note = { app ->
-            when {
-                found[app] == null -> if (app.storePage != null) missing else absent
-                isFromElsewhere(app) -> outdated
-                else -> null
+        Rings(bands, ::open, note = { if (it in missing) absent else if (isOutdated(it)) outdated else null })
+        Foot(bands) {
+            val choose = stringResource(R.string.choose_apps)
+            val sun = LocalLight.current.sun
+            if (onLock == null) Pill(choose, onChoose, isFilled = true, on = sun)
+            else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RoundButton(R.drawable.edit, choose, onChoose)
+                Pill(stringResource(R.string.lock_this_phone), onLock, isFilled = true, on = sun)
             }
-        })
-        Foot(bands) { Pill(stringResource(R.string.lock_this_phone), onLock, isFilled = true, on = LocalLight.current.sun) }
+        }
     }
 }
 
 /** What has to be done while Settings and the Play Store can still be opened. */
 @Composable
-private fun Checklist(lockdown: Lockdown, onGuardian: () -> Unit, onShowKey: () -> Unit, onBack: () -> Unit) {
+private fun Checklist(lockdown: Lockdown, hasAlarm: Boolean, onGuardian: () -> Unit, onShowKey: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     var leaving by remember { mutableStateOf(false) }
 
     Page(stringResource(R.string.before_locking), onBack, stringResource(R.string.show_key), onShowKey) {
-        CHECKLIST.forEach { (what, why) ->
+        CHECKLIST.filterNot { hasAlarm && it.first == R.string.alarm }.forEach { (what, why) ->
             Words(stringResource(what), Type.strong, Modifier.padding(top = 20.dp, bottom = 1.dp))
             Words(stringResource(why), Type.text)
         }
@@ -195,7 +227,7 @@ private object RealTime : MotionDurationScale {
 
 /** The key, once. Holding the sun makes it set, and with the night comes the lock. */
 @Composable
-private fun ShowKey(lockdown: Lockdown, key: String, onLocked: () -> Unit, onBack: () -> Unit) {
+private fun ShowKey(lockdown: Lockdown, key: String, apps: List<App>, onLocked: () -> Unit, onBack: () -> Unit) {
     val scene = LocalScene.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -216,7 +248,7 @@ private fun ShowKey(lockdown: Lockdown, key: String, onLocked: () -> Unit, onBac
     BackHandler(onBack = ::goBack)
     if (locking) LaunchedEffect(Unit) {
         try {
-            withContext(Dispatchers.Default) { lockdown.lock(key) }
+            withContext(Dispatchers.Default) { lockdown.lock(key, apps) }
             onLocked()
         } catch (e: RuntimeException) {
             problem = e.message ?: e.javaClass.simpleName

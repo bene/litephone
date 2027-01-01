@@ -43,7 +43,7 @@ class HomeActivity : ComponentActivity() {
         val apps = lockdown.apps
         val spare = SpareHome(this)
         if (spare.isNeeded) {
-            val view = spare.view(apps.keys, onOpen = { open(it) }, onKey = { typed, say ->
+            val view = spare.view(apps, onOpen = { open(it) }, onKey = { typed, say ->
                 say(R.string.unlocking)
                 lifecycleScope.launch { say(tryKey(typed)) }
             })
@@ -90,9 +90,8 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** Opens an app. False if there is nothing to open. */
-    private fun open(app: Essential): Boolean {
-        val packageName = lockdown.apps[app] ?: return false
-        val intent = app.launchIntent(packageManager, packageName) ?: return false
+    private fun open(app: App): Boolean {
+        val intent = app.launchIntent(packageManager) ?: return false
         return try {
             // Its own ring has just filled the screen. Another movement on top would only be in the way.
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))

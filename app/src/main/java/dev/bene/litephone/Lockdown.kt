@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
  * Turns the phone into a dumb phone, and back. Litephone is the device owner, so it is Android that
  * enforces all of this, in three layers that each hold without the others:
  *
- * 1. Lock task mode. Nothing but the five apps and the system screens they need can open.
+ * 1. Lock task mode. Nothing but the chosen apps and the system screens they need can open.
  * 2. Every other app is hidden, as if it were not installed. Its data stays.
  * 3. The ways around the first two are closed: safe mode, USB debugging, resets, second users, APKs.
  */
@@ -45,15 +45,24 @@ class Lockdown(private val context: Context) {
     val isLocked: Boolean get() = store.contains(HASH)
 
     /** What is on the home screen: fixed when the phone is locked, so changing defaults changes nothing. */
-    val apps: Map<Essential, String>
-        get() = Essential.entries.mapNotNull { app -> store.getString(app.name, null)?.let { app to it } }.toMap()
+    val apps: List<App>
+        get() = List(store.getInt(COUNT, 0)) { place ->
+            fun stored(what: String) = store.getString(what + place, null).orEmpty()
+            App(stored(ID), stored(NAME), stored(PACKAGE))
+        }
 
-    /** Locks the phone. Only [key] opens it again. */
-    fun lock(key: String): Unit = synchronized(turn) {
+    /** Locks the phone, and leaves nothing but these [apps]. Only [key] opens it again. */
+    fun lock(key: String, apps: List<App>): Unit = synchronized(turn) {
         check(isOwner) { "Not the device owner" }
+        check(apps.isNotEmpty()) { "No apps" }
         val salt = Key.salt()
         store.edit(commit = true) {
-            Essential.entries.forEach { putString(it.name, it.find(context)) }
+            putInt(COUNT, apps.size)
+            apps.forEachIndexed { place, app ->
+                putString(ID + place, app.id)
+                putString(NAME + place, app.name)
+                putString(PACKAGE + place, app.packageName)
+            }
             putString(SALT, salt.encoded())
             putString(HASH, Key.hash(key, salt).encoded())
         }
@@ -123,8 +132,8 @@ class Lockdown(private val context: Context) {
     /** Puts every policy in place. Safe to repeat, which the guard does after restarts, installs and updates. */
     fun enforce(): Unit = synchronized(turn) {
         if (!isLocked || !isOwner) return
-        val apps = apps.values.toSet()
-        val open = apps + parts.screens() + context.packageName
+        val chosen = apps.map { it.packageName }.toSet()
+        val open = chosen + parts.screens() + context.packageName
 
         dpm.setLockTaskPackages(admin, open.toTypedArray())
         dpm.setLockTaskFeatures(admin, FEATURES)
@@ -133,10 +142,11 @@ class Lockdown(private val context: Context) {
             dpm.addPersistentPreferredActivity(admin, homeFilter(), home)
         }
         restrictions.forEach { dpm.addUserRestriction(admin, it) }
-        hideAllBut(open + parts.background(apps))
+        hideAllBut(open + parts.background(chosen))
 
-        // Links inside the five apps, such as those on a help page, could otherwise lead to the web.
-        apps.forEach { app -> attempt("web") { dpm.setApplicationRestrictions(admin, app, noWeb) } }
+        // Links inside the five apps, such as those on a help page, could otherwise lead to the web. Others may be
+        // of no use without it: tickets are paid for on web pages, and mail is one.
+        essentials().forEach { attempt("web") { dpm.setApplicationRestrictions(admin, it, noWeb) } }
         // System updates cannot be started by hand any more, so they install themselves at night.
         attempt("updates") { dpm.setSystemUpdatePolicy(admin, SystemUpdatePolicy.createWindowedInstallPolicy(2 * 60, 5 * 60)) }
         // Lock task mode has no quick settings, so no brightness slider either.
@@ -146,7 +156,7 @@ class Lockdown(private val context: Context) {
     /** Goes on whatever happens, so that the phone ends up as open as it can. */
     private fun lift() {
         if (isOwner) {
-            apps.values.forEach { attempt("web") { dpm.setApplicationRestrictions(admin, it, Bundle.EMPTY) } }
+            essentials().forEach { attempt("web") { dpm.setApplicationRestrictions(admin, it, Bundle.EMPTY) } }
             attempt("updates") { dpm.setSystemUpdatePolicy(admin, null) }
             restrictions.forEach {
                 attempt(it) {
@@ -167,6 +177,8 @@ class Lockdown(private val context: Context) {
         // Has to stay last. finishUnlocking takes it as a sign that there is something left to do.
         pm.setComponentEnabledSetting(home, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
     }
+
+    private fun essentials() = apps.filter { it.essential != null }.map { it.packageName }
 
     /** Hides everything a person can open: all apps they installed, and the preinstalled ones with an icon. */
     private fun hideAllBut(kept: Set<String>) {
@@ -226,6 +238,10 @@ class Lockdown(private val context: Context) {
 
     private companion object {
         const val TAG = "Litephone"
+        const val COUNT = "count"
+        const val ID = "id"
+        const val NAME = "name"
+        const val PACKAGE = "package"
         const val SALT = "salt"
         const val HASH = "hash"
 
@@ -242,7 +258,7 @@ class Lockdown(private val context: Context) {
 
         /**
          * DISALLOW_INSTALL_APPS is missing on purpose. It also stops updates, and Signal and WhatsApp stop
-         * working without them. The Play Store cannot be opened, and the guard hides whatever arrives.
+         * working without them. The guard hides whatever else arrives from the Play Store.
          */
         val restrictions = buildList {
             add(UserManager.DISALLOW_FACTORY_RESET) // From Settings, or by erasing the phone in Find Hub

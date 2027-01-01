@@ -1,36 +1,51 @@
 # Litephone
 
-Turns an Android phone into one that does five things: Phone, Messages, Contacts, Signal and WhatsApp.
-Everything else is gone until you type in a key that you are shown once and can give away.
+Turns an Android phone into one that does a few things and nothing else: Phone, Messages, Contacts, Signal and
+WhatsApp, or up to eight apps of your own choice. All others are gone until you type in a key that you are shown once
+and can give away.
 
 ![The home screen at dawn, in the middle of the day, at sunset and at night](docs/home.webp)
 
-The home screen is a sunrise: the time stands in the sky, and each of the five apps is a ring of light around the
-sun, with switches for torch, Wi-Fi and Bluetooth below. The colours are those of the hour outside, worked out from
-the clock and the time zone. A dot next to a name means there is something new.
+The home screen is a sunrise: the time stands in the sky, and each app is a ring of light around the sun, with
+switches for torch, Wi-Fi and Bluetooth below. The colours are those of the hour outside, worked out from the clock
+and the time zone. A dot next to a name means there is something new.
 
 ## Install
 
 You need Android 11 or newer, a USB cable, and a computer with [Android Studio](https://developer.android.com/studio).
 
-1. Install Signal and WhatsApp from the Play Store, if you want them. Apps from elsewhere get no updates later.
+1. Install the apps you want to keep from the Play Store. Apps from elsewhere get no updates later.
 2. Turn off *OEM unlocking* and turn on *USB debugging* in the developer options.
 3. Remove all accounts in *Settings > Passwords & accounts*. Android insists on it; you add them back in step 5.
 4. Connect the phone and run `./install.sh`. It checks all of this and tells you what is missing.
-5. Add your accounts again and go through the list below.
-6. Open Litephone and choose *Lock this phone*. It takes you through the rest.
+5. Add your accounts again, open Litephone and tap *Choose apps*.
+6. Go through the list below, then tap *Lock this phone*. It takes you through the rest.
 
 Nothing is locked until you have held *Hold to lock*. Before that, *Remove Litephone* takes everything back.
 
+## Choose your apps
+
+Five are chosen to begin with: Phone, Messages, Contacts, Signal and WhatsApp. You can take any of them away and add
+others, up to eight in all, which is what fits on the home screen. They stand there in the order in which you tap
+them. To change your choice later, unlock the phone. Litephone remembers it for the next time.
+
+- Calls and text messages come in even without Phone and Messages. You can answer calls, and read texts in the
+  notifications. There is just nothing on the home screen to call or write with.
+- Only what you choose can open. If your bank sends its codes to an app of its own, choose both.
+- In the first five, web pages are blocked. In apps you add they are not, as tickets, banks and mail often need them.
+  So an app that has a browser inside brings the web back.
+- You can even choose a browser, the Play Store or Settings. Links then open in the browser, and Settings brings back
+  hotspot, airplane mode and the like. The lock itself holds all the same.
+
 ## Before you lock
 
-Settings and the Play Store are out of reach afterwards, so do these first:
+Unless you choose them, Settings and the Play Store are out of reach afterwards, so do these first:
 
-- Sign in to Signal and WhatsApp, open each once, allow what they ask for, and set up their backups.
+- Sign in to your apps, open each once and allow what it asks for. Set up the backups of Signal and WhatsApp.
 - In the Play Store, turn on automatic updates. Signal stops working 90 days after its last update.
 - Pair headphones, car and watch. Join Wi-Fi networks that need more than a password, such as those at work.
 - Set the screen lock, fingerprints, language, text size, ringtones, location, mobile data and roaming as you want to keep them.
-- Move anything you need elsewhere: banking, tickets, two-factor codes, and **your alarm clock**.
+- Think of banking, tickets, two-factor codes and **your alarm clock**. Choose the apps for them, or find another way.
 
 ## Lock and unlock
 
@@ -49,7 +64,7 @@ and if you never write it down it is for good.
 
 - No airplane mode, hotspot, do not disturb or battery saver switch. On a plane, switch the phone off.
 - No Wi-Fi with a login page, as in hotels and trains. For ordinary networks there is a button on the home screen.
-- Links do not open, and neither do files that the five apps cannot show themselves.
+- Links do not open, and neither do files that your apps cannot show themselves.
 - Erasing the phone from afar with Google's Find Hub does not work.
 - No Android Auto. A car connects over Bluetooth only.
 - To switch off or restart, hold the power button together with volume up, or on a Samsung with volume down.
@@ -58,13 +73,14 @@ and if you never write it down it is for good.
 ## How tight it is
 
 Android itself enforces the lock, with the means companies use for shop terminals: Litephone is the *owner* of the
-device. Three layers hold independently. Only the five apps and the system screens they need can open. All other
-apps are hidden, as if not installed. And the ways around the two are closed:
+device. Three layers hold independently. Only your apps and the system screens they need can open. All other apps
+are hidden, as if not installed. And the ways around the two are closed:
 
 | Trying to | |
 | --- | --- |
 | uninstall, stop or replace Litephone | refused by Android |
-| follow a link to the web, or open a page inside an app | blocked |
+| follow a link to the web | blocked, unless you chose a browser |
+| open a web page inside one of the first five | blocked |
 | install something from the Play Store website | hidden as soon as it arrives |
 | install an APK file | refused by Android |
 | start in safe mode, add a second user or a private space | refused by Android |

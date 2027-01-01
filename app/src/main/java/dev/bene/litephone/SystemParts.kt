@@ -7,12 +7,14 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.media.RingtoneManager
 import android.provider.Settings
+import android.provider.Telephony
+import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 
 /**
- * The parts of Android the five apps cannot do without. Which package does the job differs between phones
+ * The parts of Android the chosen apps cannot do without. Which package does the job differs between phones
  * and Android versions, so they are looked up, and only among those that came with the phone.
  */
 class SystemParts(private val context: Context) {
@@ -33,9 +35,12 @@ class SystemParts(private val context: Context) {
         addAll(receiversOf(Intent("android.provider.Telephony.SMS_CB_RECEIVED")))
         addAll(screensFor(Intent("com.android.systemui.action.LAUNCH_EMERGENCY")))
         addAll(screensFor(Intent("android.telephony.action.EMERGENCY_ASSISTANCE")))
-        addAll(callScreens())
 
-        // "Open with", permission prompts, attachments, contacts to share, sharing between the five, ringtones
+        // Calls, which come in whether Phone is on the home screen or not
+        addAll(callScreens())
+        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(::add)
+
+        // "Open with", permission prompts, attachments, contacts to share, sharing between the apps, ringtones
         add("android")
         addAll(screensFor(Intent("android.content.pm.action.REQUEST_PERMISSIONS")))
         addAll(screensFor(Intent("android.provider.action.PICK_IMAGES")))
@@ -51,6 +56,7 @@ class SystemParts(private val context: Context) {
         add("com.android.vending")
         apps.forEach { app -> installerOf(app)?.let(::add) }
         add("com.google.android.gms") // Wakes Signal and WhatsApp when a message arrives
+        Telephony.Sms.getDefaultSmsPackage(context)?.let(::add) // Nothing else keeps the text messages that arrive
 
         addAll(screensFor(Intent(Settings.ACTION_SETTINGS)))
         WebView.getCurrentWebViewPackage()?.let { add(it.packageName) }

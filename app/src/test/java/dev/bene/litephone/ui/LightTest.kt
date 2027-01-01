@@ -2,6 +2,7 @@ package dev.bene.litephone.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import dev.bene.litephone.Apps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,14 +26,26 @@ class LightTest {
     /** The clock is large, and stands where the first ring already lights up the sky. */
     @Test
     fun `the clock is readable at the horizon`() = always { light, moment ->
-        assertReadable(3f, lerp(light.horizon, light.rings[0], .45f), light.bright, moment)
+        assertReadable(3f, lerp(light.horizon, light.ring(Light.RINGS - 1), .45f), light.bright, moment)
     }
 
     /** The names are large too. In the minutes when they turn from bright to dark, not much more than this is possible. */
     @Test
     fun `names are readable on every ring`() = always { light, moment ->
-        for (ring in 0..4) for (strength in listOf(0f, .12f, .25f)) {
-            assertReadable(3.4f, light.lit(ring, strength), light.ink(ring), "$moment, ring $ring")
+        for (rings in 1..Apps.MOST) for (ring in 0 until rings) for (strength in listOf(0f, .12f, .25f)) {
+            val among = light.among(rings)
+            assertReadable(3.4f, among.lit(ring, strength), among.ink(ring), "$moment, ring $ring of $rings")
+        }
+    }
+
+    /** From the sun outwards, whatever the number of rings, and with fewer than five, as if the outer ones were missing. */
+    @Test
+    fun `the colours are spread among the rings`() = always { light, moment ->
+        for (rings in 1..Apps.MOST) {
+            val among = light.among(rings)
+            assertEquals(moment, light.sun, among.ring(0))
+            if (rings >= Light.RINGS) assertClose(light.ring(Light.RINGS - 1), among.ring(rings - 1), moment)
+            else for (ring in 0 until rings) assertClose(light.ring(ring), among.ring(ring), moment)
         }
     }
 
@@ -42,7 +55,7 @@ class LightTest {
             val (a, b) = Light.at(before, evening) to Light.at(after, evening)
             assertClose(a.top, b.top, "sky at $after")
             assertClose(a.horizon, b.horizon, "horizon at $after")
-            a.rings.zip(b.rings) { one, other -> assertClose(one, other, "ring at $after") }
+            for (ring in 0 until Light.RINGS) assertClose(a.ring(ring), b.ring(ring), "ring at $after")
         }
     }
 

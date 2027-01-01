@@ -7,28 +7,39 @@ import androidx.compose.ui.graphics.luminance
 import dev.bene.litephone.Sun
 import kotlin.math.sin
 
-/** The colours of one moment of the day. */
+/** The colours of one moment of the day, spread among so many [rings] around the sun, which is one of them. */
 @Immutable
-class Light private constructor(private val colors: List<Color>) {
+class Light private constructor(private val colors: List<Color>, private val rings: Float = RINGS.toFloat()) {
     /** The sky, from the top of the screen down to the horizon. It is always deep enough for [bright] writing. */
     val top get() = colors[0]
     val horizon get() = colors[1]
 
-    /** The light around the sun in five rings, the outermost first. The last one is the sun itself. */
-    val rings get() = colors.subList(2, 7)
     val sun get() = colors[6]
 
     val bright get() = colors[7]
     val dark get() = colors[8]
 
+    /** The same light for another number of rings. More than five get colours in between, fewer do without the outer ones. */
+    fun among(rings: Float) = Light(colors, rings.coerceAtLeast(RINGS.toFloat()))
+    fun among(rings: Int) = among(rings.toFloat())
+
+    /** The colour of a ring. They are counted from the sun outwards, and the sun itself is 0. */
+    fun ring(ring: Int): Color {
+        val place = (RINGS - 1) * (1 - ring / (rings - 1)).coerceAtLeast(0f)
+        val outer = place.toInt().coerceAtMost(RINGS - 2)
+        return lerp(colors[2 + outer], colors[3 + outer], place - outer)
+    }
+
     /** Every ring is lit from behind by the next one, with this [strength] where it begins and 0 at its outer edge. */
-    fun lit(ring: Int, strength: Float) =
-        lerp(rings[ring], rings.getOrElse(ring + 1) { lerp(sun, bright, .6f) }, strength)
+    fun lit(ring: Int, strength: Float) = lerp(ring(ring), if (ring == 0) lerp(sun, bright, .6f) else ring(ring - 1), strength)
 
     /** What to write with on a ring: whichever is easier to read. */
-    fun ink(ring: Int = rings.lastIndex) = lit(ring, .12f).let { if (contrast(it, bright) >= contrast(it, dark)) bright else dark }
+    fun ink(ring: Int = 0) = lit(ring, .12f).let { if (contrast(it, bright) >= contrast(it, dark)) bright else dark }
 
     companion object {
+        /** For so many rings there is a colour. */
+        const val RINGS = 5
+
         fun at(sun: Sun) = at(sun.altitude, evening(sun.azimuth))
 
         /** With the sun at [altitude] degrees. [evening] goes from 0 before noon to 1 after it. */
@@ -45,7 +56,7 @@ fun contrast(a: Color, b: Color): Float {
     return maxOf(one, other) / minOf(one, other)
 }
 
-/** Sky at the top and at the horizon, five rings, bright and dark writing. */
+/** Sky at the top and at the horizon, five rings with the sun as the last, bright and dark writing. */
 private class Moment(val altitude: Float, vararg colors: Long) {
     val colors = colors.map { Color(0xFF000000 or it) }
 }

@@ -28,18 +28,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.bene.litephone.Essential
+import dev.bene.litephone.App
 import dev.bene.litephone.R
 import dev.bene.litephone.Unread
 import java.util.Date
 
-/** The home screen: the time in the sky, and below the horizon the five apps and three switches. There is no second page. */
+/** The home screen: the time in the sky, and below the horizon the apps and three switches. There is no second page. */
 @Composable
-fun Home(apps: Map<Essential, String>, onOpen: (Essential) -> Boolean, onWifi: () -> Unit, onKey: () -> Unit) {
+fun Home(apps: List<App>, onOpen: (App) -> Boolean, onWifi: () -> Unit, onKey: () -> Unit) {
     val news by Unread.apps.collectAsState()
-    Bands(apps.keys.toList()) { bands ->
+    Bands(apps) { bands ->
         Clock(bands, onKey)
-        Rings(bands, onOpen, hasNews = { apps[it] in news })
+        Rings(bands, onOpen, hasNews = { it.packageName in news })
         Foot(bands) { Switches(onWifi) }
     }
 }
@@ -73,7 +73,7 @@ private fun Clock(bands: Bands, onKey: () -> Unit) {
             Words(now.second, Type.text, maxLines = 1)
             // What is left of the sky, but never so wide that 20:00 would not fit.
             val room = bands.horizon - bands.top - 8.dp - 15.dp - 16.dp - 30.dp
-            Digits(now.first, minOf(room / Type.CAPITALS, bands.width * .365f, 230.dp))
+            Digits(now.first, minOf(room / Type.CAPITALS, bands.width * .365f, 230.dp).coerceAtLeast(24.dp))
         }
     }
 }

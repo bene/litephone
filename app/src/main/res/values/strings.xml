@@ -40,21 +40,39 @@
     <!-- Before locking -->
     <string name="not_owner_title">One step is missing</string>
     <string name="not_owner">Connect this phone to your computer and run ./install.sh in the Litephone folder. It makes Litephone the owner of this device. Without that, the lock could simply be uninstalled.</string>
-    <string name="headline">Five things.\nNothing else.</string>
-    <string name="not_installed">Not installed. Tap to get it.</string>
-    <string name="not_here">Not on this phone</string>
+    <string-array name="headlines">
+        <item>One thing.\nNothing else.</item>
+        <item>Two things.\nNothing else.</item>
+        <item>Three things.\nNothing else.</item>
+        <item>Four things.\nNothing else.</item>
+        <item>Five things.\nNothing else.</item>
+        <item>Six things.\nNothing else.</item>
+        <item>Seven things.\nNothing else.</item>
+        <item>Eight things.\nNothing else.</item>
+    </string-array>
+    <string name="get_it">Not installed. Tap to get it.</string>
     <string name="no_updates">Gets no updates. Tap to fix it.</string>
+    <string name="choose_apps">Choose apps</string>
     <string name="lock_this_phone">Lock this phone</string>
 
+    <string name="your_apps">Your apps</string>
+    <string name="your_apps_hint">Up to eight, in the order you tap them. All others are hidden, and keep their data.</string>
+    <string name="chosen">%1$d of %2$d</string>
+    <string name="place">Number %d</string>
+    <string name="not_chosen">Not chosen</string>
+    <string name="not_installed">Not installed</string>
+    <string name="too_many">Eight at most. Remove one first.</string>
+    <string name="done">Done</string>
+
     <string name="before_locking">Before you lock</string>
-    <string name="sign_in">Sign in to Signal and WhatsApp</string>
+    <string name="sign_in">Sign in to your apps</string>
     <string name="sign_in_why">Open each once and allow what it asks for.</string>
     <string name="pair">Pair your headphones and your car</string>
     <string name="pair_why">No new devices once the phone is locked.</string>
     <string name="updates">Let the Play Store update your apps</string>
-    <string name="updates_why">Signal needs an update every 90 days.</string>
+    <string name="updates_why">Signal, for one, needs an update every 90 days.</string>
     <string name="alarm">Find another alarm clock</string>
-    <string name="alarm_why">All other apps are hidden until you unlock. They keep their data.</string>
+    <string name="alarm_why">Or go back and choose your clock app. Otherwise it is hidden, and does not ring.</string>
     <string name="wipe_protection">Wipe protection</string>
     <string name="wipe_protection_on">Wipe protection is on</string>
     <string name="remove">Remove Litephone</string>
