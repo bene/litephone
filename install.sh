@@ -99,6 +99,7 @@ On a Xiaomi, Redmi or Poco phone, also turn on \"USB debugging (Security setting
     esac
 fi
 phone cmd notification allow_listener "$APP/$APP.Unread" >/dev/null || true
+phone pm grant $APP android.permission.WRITE_SECURE_SETTINGS >/dev/null || true
 phone sync # A phone that loses power before the app is really on its disk would stay locked without it.
 phone am start -n "$APP/.SetupActivity" >/dev/null 2>&1
 

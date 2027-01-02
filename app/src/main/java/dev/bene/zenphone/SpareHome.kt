@@ -1,11 +1,13 @@
 package dev.bene.zenphone
 
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextClock
 import androidx.core.content.edit
 
 /**
@@ -38,6 +40,14 @@ class SpareHome(private val context: Context) {
         column.addView(key)
         button(context.getString(R.string.unlock)) { onKey(key.text.toString()) { key.error = context.getString(it) } }
         return ScrollView(context).apply { fitsSystemWindows = true; addView(column) }
+    }
+
+    /** The same during a focus, when there is only the time. */
+    fun clock(onHelp: () -> Unit): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        addView(TextClock(context).apply { textSize = 80f; gravity = Gravity.CENTER })
+        addView(Button(context).apply { setText(R.string.emergency_call); setOnClickListener { onHelp() } })
     }
 
     private class Recorder(handler: Thread.UncaughtExceptionHandler) : Thread.UncaughtExceptionHandler by handler

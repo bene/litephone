@@ -2,6 +2,7 @@ package dev.bene.zenphone
 
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,6 +14,12 @@ class Unread : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         found.value = emptySet()
+    }
+
+    /** Somebody may have ended do not disturb during a focus, for instance on a watch. */
+    override fun onInterruptionFilterChanged(filter: Int) {
+        val lockdown = Lockdown(this)
+        if (filter == INTERRUPTION_FILTER_ALL && lockdown.focus.isOn) thread { lockdown.settle() }
     }
 
     /** Whatever can be swiped away is news. The rest is a running call or a backup. */

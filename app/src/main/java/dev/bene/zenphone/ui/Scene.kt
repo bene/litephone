@@ -30,8 +30,10 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -40,7 +42,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import dev.bene.zenphone.Heavens
+import dev.bene.zenphone.Position
 import kotlin.random.Random
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -76,6 +78,15 @@ class Scene {
     /** While the phone is busy, light goes out from the sun in waves. */
     var isBusy by mutableStateOf(false)
 
+    /** So many minutes from now is the light that one sees. */
+    var ahead by mutableFloatStateOf(0f)
+
+    /** So many steps a [Timer] is wound up. */
+    val wound = Animatable(0f)
+
+    /** During a focus, the part of the sun's way up that is still to come. */
+    var below by mutableFloatStateOf(0f)
+
     /** On the [way] from one land to another, or from none at all. */
     private class Move(val from: Land?, val to: Land, val way: Animatable<Float, *>)
 
@@ -94,8 +105,8 @@ class Scene {
     }
     private val darkness: Float get() = move?.run { if (from == null) 1 - 4 * way.value else 0f }?.coerceAtLeast(0f) ?: 1f
 
-    /** How far the night has pulled the sun down. In the end it is behind the hills. */
-    val sun: Disc? get() = land?.run { sun.copy(high = sun.high - night.value * (sun.top - skyline + 60).coerceAtLeast(0f)) }
+    /** The sun, as far as the night has pulled it down. In the end it is behind the hills. */
+    val sun: Disc? get() = land?.run { sun.copy(high = sun.high - maxOf(night.value, below) * (sun.top - skyline + 60).coerceAtLeast(0f)) }
 
     /** The colour to write in where the sun is, while that part of the sky is drawn. */
     var inSun: Color? = null
@@ -120,12 +131,12 @@ class Scene {
         }
     }
 
-    /** Draws it all at once. The land stands on [edge], and a [wave] is on its way from 0 to 1. */
-    fun DrawScope.draw(heavens: Heavens, edge: Float, wave: Float?) {
+    /** Draws it all at once, in the light of the [outside]. The land stands on [edge], and a [wave] is on its way from 0 to 1. */
+    fun DrawScope.draw(outside: Position, edge: Float, wave: Float?) {
         if (size.isEmpty()) return
         // The light of this moment, or on the way to night that of the hours in between
-        val altitude = heavens.sun.altitude.let { if (night.value == 0f) it else lerp(it.coerceIn(-18f, 16f), -18f, night.value) }
-        val light = Light.at(altitude, evening = lerp(Light.evening(heavens.sun.azimuth), if (isEvening) 1f else 0f, night.value))
+        val altitude = outside.altitude.let { if (night.value == 0f) it else lerp(it.coerceIn(-18f, 16f), -18f, night.value) }
+        val light = Light.at(altitude, evening = lerp(Light.evening(outside.azimuth), if (isEvening) 1f else 0f, night.value))
         val (land, sun) = (land ?: return drawRect(light.top)) to (sun ?: return)
 
         fun y(high: Float) = edge - high * density
@@ -172,6 +183,15 @@ class Scene {
             Brush.verticalGradient(listOf(light.sun, light.sunBelow), startY = upper, endY = upper + minOf(2 * radius, 180.dp.toPx())),
             alpha = sun.shine,
         )
+        if (land.rays > 0) Timer.rays(wound.value) { turn, long, isSet ->
+            val inner = center.y - radius - Timer.GAP.dp.toPx()
+            rotate(turn, center) {
+                drawLine(
+                    if (isSet) light.sun else light.ink, center.copy(y = inner), center.copy(y = inner - long.dp.toPx()),
+                    (if (isSet) 3.2f else 2.4f).dp.toPx(), StrokeCap.Round, alpha = (if (isSet) 1f else .34f) * land.rays * clarity,
+                )
+            }
+        }
 
         // Every hill is lighter further down, where the mist lies in the valley. The sun shines on it, most of all on its edge.
         val source = center.copy(y = minOf(center.y, horizon))

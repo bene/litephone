@@ -1,6 +1,7 @@
 package dev.bene.zenphone
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,21 +28,10 @@ class SystemParts(private val context: Context) {
      * anywhere else.
      */
     fun screens(): Set<String> = buildSet {
-        add("com.android.phone") // Call settings
-        add("com.android.server.telecom") // Places every call that starts outside the phone app,
-        addAll(screensFor(Intent("com.android.internal.telecom.action.CALL_TRAMPOLINE"))) // since Android 17 with this
+        addAll(help()) // Has the call settings too
+        addAll(calls()) // Calls come in whether Phone is on the home screen or not
         add("com.android.stk") // Questions from the SIM card
         addAll(gestures()) // Swiping home
-
-        // The emergency dialer, emergency alerts, the SOS gesture on the power button, medical info
-        addAll(screensFor(Intent("com.android.phone.EmergencyDialer.DIAL")))
-        addAll(receiversOf(Intent("android.provider.Telephony.SMS_CB_RECEIVED")))
-        addAll(screensFor(Intent("com.android.systemui.action.LAUNCH_EMERGENCY")))
-        addAll(screensFor(Intent("android.telephony.action.EMERGENCY_ASSISTANCE")))
-
-        // Calls, which come in whether Phone is on the home screen or not
-        addAll(callScreens())
-        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(::add)
 
         // "Open with", permission prompts, attachments, contacts to share, sharing between the apps, ringtones
         add("android")
@@ -51,6 +41,37 @@ class SystemParts(private val context: Context) {
         addAll(screensFor(Intent("android.provider.action.PICK_CONTACTS")))
         addAll(screensFor(Intent(Intent.ACTION_CHOOSER)))
         addAll(screensFor(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)))
+    }
+
+    /** All that has to open at any time: the emergency dialer, emergency alerts, the SOS gesture on the power button, medical info. */
+    fun help(): Set<String> = buildSet {
+        add("com.android.phone")
+        dialers.forEach { addAll(screensFor(it)) }
+        add("com.android.server.telecom") // Places every call that starts outside the phone app,
+        addAll(screensFor(Intent("com.android.internal.telecom.action.CALL_TRAMPOLINE"))) // since Android 17 with this
+        addAll(receiversOf(Intent("android.provider.Telephony.SMS_CB_RECEIVED")))
+        addAll(screensFor(Intent("com.android.systemui.action.LAUNCH_EMERGENCY")))
+        addAll(screensFor(Intent("android.telephony.action.EMERGENCY_ASSISTANCE")))
+    }
+
+    /**
+     * The emergency dialers that can open right now, and first the one that the lock screen opens. There may be two, and
+     * then Android has a setting for it. One of them may not run before the first unlock after a restart.
+     */
+    @SuppressLint("DiscouragedApi") // There is no other way to read it.
+    fun emergencyDialers(): List<Intent> {
+        val setting = context.resources.getIdentifier("config_emergency_dialer_package", "string", "android")
+        val usual = if (setting == 0) null else context.getString(setting)
+        return dialers.flatMap { pm.queryIntentActivities(it, PackageManager.MATCH_SYSTEM_ONLY) }.map { it.activityInfo }
+            .distinctBy { it.name }.sortedByDescending { it.packageName == usual }
+            .map { Intent(dialers.first()).setClassName(it.packageName, it.name) }
+    }
+
+    /** What shows a call. Some phones (Samsung) have an app for that, besides the dialer. */
+    fun calls(): Set<String> = buildSet {
+        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(::add)
+        addAll(packages(servicesFor(Intent("android.telecom.InCallService"), PackageManager.GET_META_DATA)
+            .filter { it.serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI") == true }))
     }
 
     /** Apps with an icon that have to keep working in the background, but may not open. */
@@ -94,12 +115,6 @@ class SystemParts(private val context: Context) {
     private fun receiversOf(intent: Intent) =
         packages(pm.queryBroadcastReceivers(intent, ANY or PackageManager.MATCH_SYSTEM_ONLY))
 
-    /** Some phones (Samsung) show calls in a separate app, not in the dialer. */
-    private fun callScreens() = packages(
-        servicesFor(Intent("android.telecom.InCallService"), PackageManager.GET_META_DATA)
-            .filter { it.serviceInfo.metaData?.getBoolean("android.telecom.IN_CALL_SERVICE_UI") == true }
-    )
-
     /**
      * The launcher that came with the phone draws the gestures at the lower edge, and swiping home goes by way of its
      * recent apps. Holding does not keep them open, as lock task mode switches them off. On some Android versions a key
@@ -117,6 +132,9 @@ class SystemParts(private val context: Context) {
     companion object {
         /** Also what cannot run yet because the phone has not been unlocked since it started. */
         const val ANY = PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE
+
+        /** How to ask for an emergency dialer in newer versions of Android, and in older ones */
+        private val dialers = listOf("android.intent.action.DIAL_EMERGENCY", "com.android.phone.EmergencyDialer.DIAL").map(::Intent)
 
         val homeIntent: Intent get() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     }

@@ -31,14 +31,14 @@ import dev.bene.zenphone.R
 import dev.bene.zenphone.Unread
 import java.util.Date
 
-/** The home screen: the time in the sky, below it a hill for every app, and three switches. There is no second page. */
+/** The home screen: the time in the sky, below it a hill for every app, three switches and the focus. There is no second page. */
 @Composable
-fun Home(apps: List<App>, onOpen: (App) -> Boolean, onWifi: () -> Unit, onKey: () -> Unit) {
+fun Home(apps: List<App>, onOpen: (App) -> Boolean, onWifi: () -> Unit, onFocus: () -> Unit, onKey: () -> Unit) {
     val news by Unread.apps.collectAsState()
     Valley(apps) { valley ->
         Hills(valley, apps, onOpen, hasNews = { it.packageName in news })
         InSky(valley) { Clock(valley, onKey) }
-        OnGround(valley) { Switches(onWifi) }
+        OnGround(valley) { Switches(onWifi, onFocus) }
     }
 }
 
@@ -96,10 +96,11 @@ private fun timeAndDate(context: Context): Pair<String, String> {
 }
 
 @Composable
-private fun Switches(onWifi: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+private fun Switches(onWifi: () -> Unit, onFocus: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
     torch()?.let { SwitchButton(R.drawable.torch, R.string.torch, it) }
     SwitchButton(R.drawable.wifi, R.string.wifi, wifi(onWifi))
     bluetooth()?.let { SwitchButton(R.drawable.bluetooth, R.string.bluetooth, it) }
+    RoundButton(R.drawable.focus, stringResource(R.string.focus), onFocus)
 }
 
 @Composable

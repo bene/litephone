@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.bene.zenphone.R
@@ -65,7 +66,8 @@ import kotlin.math.sqrt
  * and carries the name of what it does, the [action]. Without one it only just shows. [risen] says how far up it is, from
  * 0 to 1. A page to type on is [compact], as the keyboard takes half of it, and on a small phone every page is.
  *
- * With [lines], the page goes on as a long list, and leaves more room for it.
+ * With [lines], the page goes on as a long list, and leaves more room for it. With [rays], the sun can be turned like a
+ * [Timer]. What is [above] them stands there in large letters, and is told how large they may be.
  */
 @Composable
 fun Page(
@@ -79,6 +81,8 @@ fun Page(
     aside: @Composable () -> Unit = { },
     lines: (LazyListScope.() -> Unit)? = null,
     hills: Int = 3,
+    rays: Boolean = false,
+    above: @Composable (Dp) -> Unit = { },
     content: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val scene = LocalScene.current
@@ -94,15 +98,13 @@ fun Page(
     val bar = if (isTyping) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scale = (maxHeight / 850.dp).coerceIn(.72f, 1.15f) * if (isTyping) .64f else if (lines != null) .76f else 1f
     val width = maxWidth.value
-    val land = sunrise(width, bar.value, scale, hills, if (action == null) .05f else risen)
+    val around = if (rays) Timer.ROOM else 0f
+    val land = sunrise(width, bar.value, scale, hills, if (action == null) .05f else risen).copy(rays = if (rays) 1f else 0f)
     val sun = land.sun
     Behind(if (isPressed || isFocused) land.copy(sun = sun.copy(radius = sun.radius + 9)) else land)
 
     val words = Modifier
         .fillMaxSize()
-        .imePadding()
-        .padding(bottom = (land.skyline + (if (action == null) 0f else SUN * scale) + if (lines == null) 24 else 12).dp)
-        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         .graphicsLayer { alpha = scene.clarity; compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
@@ -129,22 +131,33 @@ fun Page(
             content()
         }
     }
-    if (scroll is LazyListState) LazyColumn(
-        words, scroll, contentPadding = PaddingValues(bottom = FADE), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(bottom = (land.skyline + (if (action == null) 0f else SUN * scale + around) + if (lines == null) 24 else 12).dp)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
-        item { head() }
-        lines?.invoke(this)
-    } else if (scroll is ScrollState) Column(
-        words.verticalScroll(scroll).padding(bottom = FADE), horizontalAlignment = Alignment.CenterHorizontally,
-    ) { head() }
+        Box(Modifier.weight(1f)) {
+            if (scroll is LazyListState) LazyColumn(
+                words, scroll, contentPadding = PaddingValues(bottom = FADE), horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                item { head() }
+                lines?.invoke(this)
+            } else if (scroll is ScrollState) Column(
+                words.verticalScroll(scroll).padding(bottom = FADE), horizontalAlignment = Alignment.CenterHorizontally,
+            ) { head() }
+        }
+        Box(Modifier.fading()) { above(minOf(126 * scale, (width - 40) / 2.9f).dp) }
+    }
 
     if (action != null) Box(
         Modifier
             .fillMaxSize()
             .imePadding()
             .wrapContentSize(Alignment.BottomCenter, unbounded = true)
-            .offset(y = (2 * sun.radius - sun.top).dp)
-            .size((2 * sun.radius).dp)
+            .offset(y = (2 * sun.radius - sun.top + around).dp)
+            .size((2 * (sun.radius + around)).dp)
             .clip(CircleShape)
             .run { if (onAction == null) this else clickable(interaction, indication = null, role = Role.Button, onClick = onAction) }
             .then(actionModifier),
@@ -152,7 +165,10 @@ fun Page(
     ) {
         // In the middle of what the hills leave of the sun, and as wide as that is
         val middle = .47f * (sun.top - land.at(sun.x, width)).coerceAtLeast(1f)
-        Box(Modifier.size((2 * sqrt(.6f * middle * (2 * sun.radius - .6f * middle))).dp, (2 * middle).dp), Alignment.Center) {
+        Box(
+            Modifier.padding(top = around.dp).size((2 * sqrt(.6f * middle * (2 * sun.radius - .6f * middle))).dp, (2 * middle).dp),
+            Alignment.Center,
+        ) {
             Words(
                 action, Type.action,
                 Modifier.graphicsLayer {

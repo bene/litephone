@@ -45,6 +45,16 @@ fun torch(): Switch? {
     }
 }
 
+/** For a focus, as nobody could switch it off any more. */
+fun switchOffTorch(context: Context) {
+    val cameras = context.getSystemService(CameraManager::class.java)
+    try {
+        cameras.flash()?.let { cameras.setTorchMode(it, false) }
+    } catch (_: Exception) {
+        // Some app is using the camera, and then the torch is off anyway.
+    }
+}
+
 private fun CameraManager.flash(): String? = try {
     cameraIdList.firstOrNull { getCameraCharacteristics(it)[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true }
 } catch (_: Exception) {

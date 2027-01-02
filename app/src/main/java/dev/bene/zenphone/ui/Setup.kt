@@ -2,8 +2,6 @@ package dev.bene.zenphone.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,16 +17,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,7 +46,6 @@ import dev.bene.zenphone.Lockdown
 import dev.bene.zenphone.R
 import dev.bene.zenphone.SystemParts
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Step { Welcome, Choice, Checklist, Guardian, ShowKey }
@@ -220,26 +213,13 @@ private val digits = InputTransformation {
     if (clean.length != length) replace(0, length, clean)
 }
 
-/** Even with animations switched off in Android, holding has to take its time, or a mere tap would lock the phone. */
-private object RealTime : MotionDurationScale {
-    override val scaleFactor = 1f
-}
-
 /** The key, once. Holding the sun makes it set, and with the night comes the lock. */
 @Composable
 private fun ShowKey(lockdown: Lockdown, key: String, apps: List<App>, onLocked: () -> Unit, onBack: () -> Unit) {
     val scene = LocalScene.current
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
     var locking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-
-    fun sunset(millis: Int) = scope.launch(RealTime) {
-        scene.isEvening = true
-        scene.night.animateTo(1f, tween(millis, easing = LinearEasing))
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        locking = true
-    }
+    val sunset = rememberSunset { locking = true }
 
     fun goBack() {
         if (!locking && scene.night.value == 0f) onBack()
@@ -263,17 +243,14 @@ private fun ShowKey(lockdown: Lockdown, key: String, apps: List<App>, onLocked: 
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     if (locking) return@detectTapGestures
-                    val sunset = sunset(millis = 2_200)
+                    sunset.begin()
                     tryAwaitRelease()
-                    if (scene.night.value < 1f) {
-                        sunset.cancel()
-                        scope.launch { scene.night.animateTo(0f, tween(500)) }
-                    }
+                    sunset.cancel()
                 })
             }
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 role = Role.Button
-                onClick { sunset(millis = 600); true }
+                onClick { sunset.begin(millis = 600); true }
             },
     ) {
         // Read out one by one

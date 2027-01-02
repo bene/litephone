@@ -1,6 +1,7 @@
 package dev.bene.zenphone
 
 import android.content.Context
+import androidx.compose.ui.util.lerp
 import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.asin
@@ -11,6 +12,8 @@ import kotlin.math.tan
 
 /** Where the sun or the moon stands: degrees above the horizon, and the compass direction. */
 data class Position(val altitude: Float, val azimuth: Float)
+
+fun lerp(a: Position, b: Position, way: Float) = Position(lerp(a.altitude, b.altitude, way), lerp(a.azimuth, b.azimuth, way))
 
 /** What stands in the sky over a [place] at one moment. */
 class Heavens(millis: Long, private val place: Place) {

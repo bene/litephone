@@ -8,7 +8,8 @@ can give away.
 
 The home screen is a valley. Each app is a hill, the time stands in the sky above, and the switches for torch, Wi-Fi
 and Bluetooth are on the ground in front. Sun, moon and colours are those of the hour outside, worked out from the
-clock and the time zone. A dot next to a name means there is something new.
+clock and the time zone. A dot next to a name means there is something new. The button with the moon starts a
+[focus](#focus), when even these few apps are too many.
 
 ## Install
 
@@ -61,6 +62,21 @@ your old home screen.
 How strong the lock is depends on where the key is. In a drawer it is a reminder, with a friend it is a lock,
 and if you never write it down it is for good.
 
+## Focus
+
+For a while, the phone shows nothing but the time: no apps, no notifications, no calls, no alarms. Tap the moon on the
+home screen, turn the sun to set anything from five minutes to twelve hours, and hold it until it has set.
+
+![The sun as a dial, and the clock right after the start, shortly before the end and in the last minute](docs/focus.webp)
+
+Nothing ends a focus early, neither a restart nor your key. The night gets lighter as it goes on, and when the sun is up,
+the phone is as it was before. Whatever arrived in the meantime is there then.
+
+- Emergency calls are always possible. Touch the clock, and the button for them appears. After one, calls come through
+  until the focus is over, so that help can call back.
+- If an alarm is set for that time, ZenPhone warns you before you start.
+- There is only a focus on a locked phone. On an ordinary one, it would be easy to get around.
+
 ## What you give up
 
 - No airplane mode, hotspot, do not disturb or battery saver switch. On a plane, switch the phone off.
@@ -88,6 +104,7 @@ are hidden, as if not installed. And the ways around the two are closed:
 | undo it from a computer over USB | USB debugging is off |
 | erase it in Settings or with Find Hub | refused by Android |
 | guess the key | 80 random bits |
+| end a focus early | not even the key does |
 
 **One way remains: wiping the phone from recovery mode**, with its buttons. No app can prevent that. You lose
 everything on the phone and get an ordinary, empty one. The next section makes that useless too.
@@ -115,11 +132,12 @@ phone supports this; ZenPhone says so if yours does not. Unlocking the phone tur
 ```
 
 [`Lockdown.kt`](app/src/main/java/dev/bene/zenphone/Lockdown.kt) is the lock,
-[`SystemParts.kt`](app/src/main/java/dev/bene/zenphone/SystemParts.kt) the list of what stays open and why, and
+[`SystemParts.kt`](app/src/main/java/dev/bene/zenphone/SystemParts.kt) the list of what stays open and why,
+[`Focus.kt`](app/src/main/java/dev/bene/zenphone/Focus.kt) counts the time of a focus, and
 [`Guard.kt`](app/src/main/java/dev/bene/zenphone/Guard.kt) puts everything back after restarts and new installs.
 Try changes on an emulator with the debug version. A phone locked with the release version takes no updates until
 it is unlocked, so a mistake there can only be undone with the key, or by wiping it. So far, ZenPhone has only been
-tested on emulators, with Android 11, 14, 16 and 17.
+tested on emulators, with Android 11 to 17.
 
 The app is signed with the debug key of the computer that built it (`~/.android/debug.keystore`). Updates have to
 come from the same computer.

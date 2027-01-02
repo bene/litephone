@@ -21,6 +21,18 @@
         android:name="android.permission.BLUETOOTH_ADMIN"
         android:maxSdkVersion="30" />
 
+    <!-- A focus ends on the minute, and a call that somebody made for help can be brought back to the screen. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!-- There is no assistant during a focus. Only a computer can grant this, and install.sh does. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
@@ -81,6 +93,11 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".TimeUp"
+            android:directBootAware="true"
+            android:exported="false" />
 
         <service
             android:name=".Guard"

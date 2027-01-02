@@ -17,6 +17,16 @@
     <string name="unlock_this_phone">Unlock this phone</string>
     <string name="back">Back</string>
 
+    <!-- Focus -->
+    <string name="focus">Focus</string>
+    <string name="focus_hint">Turn the dial to set a time. Until it is up, there are no apps, calls or alarms. Nothing ends it early, not even your key.</string>
+    <string name="until">until %s</string>
+    <string name="alarm_silent">Your alarm at %s will not ring.</string>
+    <string name="end_call_first">End your call first.</string>
+    <string name="hold_to_start">Hold to start</string>
+    <string name="emergency_call">Emergency call</string>
+    <string name="show_call">Show the call</string>
+
     <!-- Wi-Fi -->
     <string name="wifi_off">Wi-Fi is off.</string>
     <string name="wifi_searching">Looking for networks…</string>

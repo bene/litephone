@@ -1,5 +1,7 @@
 package dev.bene.zenphone
 
+import android.app.AutomaticZenRule
+import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
 import android.app.admin.SystemUpdatePolicy
@@ -14,9 +16,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import android.provider.Settings
+import android.provider.Telephony
+import android.service.notification.Condition
+import android.service.notification.ZenPolicy
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -37,6 +43,7 @@ class Lockdown(private val context: Context) {
     private val home = ComponentName(context, HomeActivity::class.java)
     private val setup = ComponentName(context, SetupActivity::class.java)
     private val parts = SystemParts(context)
+    val focus = Focus(context)
 
     /** Readable before the first unlock after a restart, when the home screen is already running. */
     private val store = context.createDeviceProtectedStorageContext().getSharedPreferences("lock", Context.MODE_PRIVATE)
@@ -81,6 +88,7 @@ class Lockdown(private val context: Context) {
      * mode for certain, and apps that were hidden set their alarms again, which they only do after a restart.
      */
     fun unlock(typed: String): Boolean = synchronized(turn) {
+        if (focus.isOn) return false
         val salt = store.getString(SALT, null)?.decoded() ?: return false
         val hash = store.getString(HASH, null)?.decoded() ?: return false
         if (!MessageDigest.isEqual(hash, Key.hash(Key.clean(typed), salt))) return false
@@ -136,6 +144,7 @@ class Lockdown(private val context: Context) {
         if (isLocked) return
         val isHomeOn = pm.getComponentEnabledSetting(home) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         if (isHomeOn || isOwner && restrictions.any(users::hasUserRestriction)) lift()
+        else if (isOwner) attempt("pause") { pause(false) }
     }
 
     /** Puts every policy in place. Safe to repeat, which the guard does after restarts, installs and updates. */
@@ -158,12 +167,36 @@ class Lockdown(private val context: Context) {
         attempt("brightness") { dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS_MODE, "1") }
     }
 
-    /** Lets everything open that may. */
+    /**
+     * Nothing but the time for so many [minutes]. No app can open or make itself heard, and nothing ends it early: not the
+     * key, not a restart. Only calls for help stay possible.
+     */
+    fun focus(minutes: Int): Unit = synchronized(turn) {
+        check(isLocked && isOwner) { "Not locked" }
+        if (!focus.isOn) focus.begin(minutes)
+        settle()
+    }
+
+    /** Puts in place what may open right now. Safe to repeat, like [enforce], and never fails, as the home screen needs it. */
+    fun settle(): Unit = synchronized(turn) {
+        if (isLocked && isOwner) attempt("focus") { openUp() }
+    }
+
+    /** Lets everything open that may, and that is less during a [focus]. */
     private fun openUp() {
-        val open = chosen + parts.screens()
+        val isFocused = focus.isOn
+        val open = when {
+            !isFocused -> chosen + parts.screens()
+            areCallsAllowed || focus.hasCalledForHelp -> parts.help() + parts.calls()
+            else -> parts.help()
+        }
         val allowed = if (isStarting) open - parts.gestures() + parts.settings() else open
         dpm.setLockTaskPackages(admin, (allowed + context.packageName).toTypedArray())
-        dpm.setLockTaskFeatures(admin, FEATURES)
+        dpm.setLockTaskFeatures(admin, if (isFocused) FOCUS_FEATURES else FEATURES)
+        attempt("pause") { pause(isFocused) }
+        attempt("assistant") { muteAssistant(isFocused) }
+        attempt("silence") { silence(isFocused) }
+        if (isFocused) attempt("alarm") { focus.setAlarm() } else if (focus.exists) focus.putAway()
     }
 
     /**
@@ -173,7 +206,74 @@ class Lockdown(private val context: Context) {
      */
     fun settle(isStarting: Boolean): Unit = synchronized(turn) {
         Companion.isStarting = isStarting
-        if (isLocked && isOwner) attempt("settle") { openUp() }
+        settle()
+    }
+
+    /** During a focus, whether the phone app may show a call. Only for as long as somebody may be calling for help. */
+    fun allowCalls(areAllowed: Boolean): Unit = synchronized(turn) {
+        if (areCallsAllowed == areAllowed) return
+        areCallsAllowed = areAllowed
+        settle()
+    }
+
+    /** Whoever has called for help has to be within reach for the rest of the focus. */
+    fun expectCallBack(): Unit = synchronized(turn) {
+        if (focus.hasCalledForHelp) return
+        focus.hasCalledForHelp = true
+        settle()
+    }
+
+    /** An app that is paused cannot open or make a sound, and its notifications wait until it goes on. */
+    private fun pause(isPaused: Boolean) {
+        val quiet = chosen + listOfNotNull(Telephony.Sms.getDefaultSmsPackage(context))
+        val some = pm.getInstalledApplications(SystemParts.ANY)
+            .filter { if (isPaused) it.packageName in quiet else it.flags and ApplicationInfo.FLAG_SUSPENDED != 0 }
+            .map { it.packageName }.toTypedArray()
+        if (some.isEmpty()) return
+        // First in any case: Android 16 lets only those go on that it remembers to be paused. After a loss of power it may not.
+        dpm.setPackagesSuspended(admin, some, true)
+        if (!isPaused) dpm.setPackagesSuspended(admin, some, false)
+    }
+
+    /**
+     * Even an assistant that is paused would answer to whoever holds the power button. It does that in a window of its own,
+     * which lock task mode knows nothing about before late in Android 14. So for a while, the phone has no assistant.
+     */
+    private fun muteAssistant(isMute: Boolean) {
+        val settings = context.contentResolver
+        if (isMute) {
+            val usual = Settings.Secure.getString(settings, ASSISTANT)
+            if (usual.isNullOrEmpty()) return
+            store.edit(commit = true) { putString(ASSISTANT, usual) }
+            Settings.Secure.putString(settings, ASSISTANT, "")
+        } else if (store.contains(ASSISTANT)) {
+            Settings.Secure.putString(settings, ASSISTANT, store.getString(ASSISTANT, null))
+            store.edit(commit = true) { remove(ASSISTANT) }
+        }
+    }
+
+    /**
+     * Do not disturb without exceptions: calls do not ring, and neither do alarms. Unless somebody has called for help.
+     *
+     * Android also has a filter for total silence, but that one turns the ringer off, and may forget to turn it on again.
+     */
+    private fun silence(isSilent: Boolean) {
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        val rules = notifications.automaticZenRules // Android shows only its own
+        val callers = if (focus.hasCalledForHelp) ZenPolicy.PEOPLE_TYPE_ANYONE else ZenPolicy.PEOPLE_TYPE_NONE
+        val isOn = notifications.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        if (isSilent && isOn && rules.values.any { it.zenPolicy?.priorityCallSenders == callers }) return
+
+        rules.keys.forEach { notifications.removeAutomaticZenRule(it) }
+        if (!isSilent) return
+        val policy = ZenPolicy.Builder().disallowAllSounds().hideAllVisualEffects()
+            .allowCalls(callers).allowRepeatCallers(focus.hasCalledForHelp)
+        if (Build.VERSION.SDK_INT >= 35) policy.allowPriorityChannels(false)
+        val (name, condition) = context.getString(R.string.focus) to "condition://${context.packageName}/focus".toUri()
+        val id = notifications.addAutomaticZenRule(
+            AutomaticZenRule(name, null, home, condition, policy.build(), NotificationManager.INTERRUPTION_FILTER_PRIORITY, true),
+        )
+        notifications.setAutomaticZenRuleState(id, Condition(condition, name, Condition.STATE_TRUE))
     }
 
     /** Goes on whatever happens, so that the phone ends up as open as it can. */
@@ -191,6 +291,9 @@ class Lockdown(private val context: Context) {
             val hidden = pm.getInstalledApplications(SystemParts.ANY or PackageManager.MATCH_UNINSTALLED_PACKAGES)
                 .filter { dpm.isApplicationHidden(admin, it.packageName) }
             hidden.forEach { attempt(it.packageName) { dpm.setApplicationHidden(admin, it.packageName, false) } }
+            attempt("pause") { pause(false) }
+            attempt("assistant") { muteAssistant(false) }
+            attempt("silence") { silence(false) }
             // Now, because the home screen, which says not to switch the phone off, closes with the next step.
             saveApps()
             if (hidden.isNotEmpty()) saveShortcuts()
@@ -271,12 +374,14 @@ class Lockdown(private val context: Context) {
         const val PACKAGE = "package"
         const val SALT = "salt"
         const val HASH = "hash"
+        const val ASSISTANT = "voice_interaction_service" // As Android calls it
 
         /** One change at a time: apps coming back while unlocking must not be hidden again. */
         val turn = Any()
 
-        /** See [settle]. One for all, as the guard opens things up too. */
+        /** See [settle] and [allowCalls]. One for all, as they are called from several places. */
         @Volatile var isStarting = false
+        @Volatile var areCallsAllowed = false
 
         const val FEATURES = DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
             DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or
@@ -284,6 +389,13 @@ class Lockdown(private val context: Context) {
             DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
             DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
             // Without this, a link tapped in WhatsApp opens a browser inside WhatsApp's own window.
+            DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
+
+        /**
+         * During a focus there is no status bar, no notification and no way home, as one is always there. Even the lock
+         * screen stays away: there is nothing to protect. Android brings it back at the end, if the phone slept meanwhile.
+         */
+        const val FOCUS_FEATURES = DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
             DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
 
         /**

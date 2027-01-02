@@ -97,6 +97,8 @@ data class Land(
     val skyline: Float,
     val haze: Float,
     val sun: Disc,
+    /** How much there is to see of the rays around the sun, by which a [Timer] is set. */
+    val rays: Float = 0f,
 ) {
     /** How high it is at a place, whichever hill that may be. */
     fun at(x: Float, width: Float) = hills.indices.maxOf { at(it, x, width) }
@@ -147,5 +149,5 @@ fun lerp(a: Disc, b: Disc, way: Float) =
 
 fun lerp(a: Land, b: Land, way: Float) = Land(
     a.hills.zip(b.hills) { from, to -> lerp(from, to, way) },
-    lerp(a.skyline, b.skyline, way), lerp(a.haze, b.haze, way), lerp(a.sun, b.sun, way),
+    lerp(a.skyline, b.skyline, way), lerp(a.haze, b.haze, way), lerp(a.sun, b.sun, way), lerp(a.rays, b.rays, way),
 )
