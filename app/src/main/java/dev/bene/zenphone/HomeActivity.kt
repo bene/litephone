@@ -4,7 +4,9 @@ import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -20,6 +22,7 @@ import dev.bene.zenphone.ui.Pages
 import dev.bene.zenphone.ui.Sky
 import dev.bene.zenphone.ui.WifiPanel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,6 +43,7 @@ class HomeActivity : ComponentActivity() {
             return finish()
         }
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        lifecycleScope.launch(Dispatchers.Default) { settle() }
         val apps = lockdown.apps
         val spare = SpareHome(this)
         if (spare.isNeeded) {
@@ -63,6 +67,17 @@ class HomeActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Waits until older versions of Android have calmed down after a restart. */
+    private suspend fun settle() {
+        val users = getSystemService(UserManager::class.java)
+        val isStarting = Build.VERSION.SDK_INT < 33 && !users.isUserUnlocked
+        lockdown.settle(isStarting)
+        if (!isStarting) return
+        while (!users.isUserUnlocked) delay(1_000)
+        delay(20_000)
+        lockdown.settle(isStarting = false)
     }
 
     /** Whoever comes back once the spare screen has had its time gets the real one again. */

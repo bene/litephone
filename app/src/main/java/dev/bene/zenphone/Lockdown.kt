@@ -141,17 +141,13 @@ class Lockdown(private val context: Context) {
     /** Puts every policy in place. Safe to repeat, which the guard does after restarts, installs and updates. */
     fun enforce(): Unit = synchronized(turn) {
         if (!isLocked || !isOwner) return
-        val chosen = apps.map { it.packageName }.toSet()
-        val open = chosen + parts.screens() + context.packageName
-
-        dpm.setLockTaskPackages(admin, open.toTypedArray())
-        dpm.setLockTaskFeatures(admin, FEATURES)
+        openUp()
         pm.setComponentEnabledSetting(home, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         if (pm.resolveActivity(SystemParts.homeIntent, SystemParts.ANY)?.activityInfo?.name != home.className) {
             dpm.addPersistentPreferredActivity(admin, homeFilter(), home)
         }
         restrictions.forEach { dpm.addUserRestriction(admin, it) }
-        hideAllBut(open + parts.background(chosen))
+        hideAllBut(chosen + parts.screens() + context.packageName + parts.background(chosen))
 
         // Links inside the five apps, such as those on a help page, could otherwise lead to the web. Others may be
         // of no use without it: tickets are paid for on web pages, and mail is one.
@@ -160,6 +156,24 @@ class Lockdown(private val context: Context) {
         attempt("updates") { dpm.setSystemUpdatePolicy(admin, SystemUpdatePolicy.createWindowedInstallPolicy(2 * 60, 5 * 60)) }
         // Lock task mode has no quick settings, so no brightness slider either.
         attempt("brightness") { dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS_MODE, "1") }
+    }
+
+    /** Lets everything open that may. */
+    private fun openUp() {
+        val open = chosen + parts.screens()
+        val allowed = if (isStarting) open - parts.gestures() + parts.settings() else open
+        dpm.setLockTaskPackages(admin, (allowed + context.packageName).toTypedArray())
+        dpm.setLockTaskFeatures(admin, FEATURES)
+    }
+
+    /**
+     * Android 11 and 12 open two things on their own after a restart. The launcher that came with the phone brings up an empty
+     * list of recent apps, if it may. So swiping home, which needs it, has to wait. And on Android 12, Settings open a page
+     * about the SIM card that closes at once. If they may not, "App is not available" stays in front of the home screen.
+     */
+    fun settle(isStarting: Boolean): Unit = synchronized(turn) {
+        Companion.isStarting = isStarting
+        if (isLocked && isOwner) attempt("settle") { openUp() }
     }
 
     /** Goes on whatever happens, so that the phone ends up as open as it can. */
@@ -188,15 +202,18 @@ class Lockdown(private val context: Context) {
         pm.setComponentEnabledSetting(home, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
     }
 
+    private val chosen get() = apps.map { it.packageName }.toSet()
+
     private fun essentials() = apps.filter { it.essential != null }.map { it.packageName }
 
-    /** Hides everything a person can open: all apps they installed, and the preinstalled ones with an icon. */
+    /** Hides everything a person can open: all apps they installed, the preinstalled ones with an icon, and assistants. */
     private fun hideAllBut(kept: Set<String>) {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val withIcon = pm.queryIntentActivities(launcher, SystemParts.ANY).map { it.activityInfo.packageName }.toSet()
+        val withIcon = pm.queryIntentActivities(launcher, SystemParts.ANY).map { it.activityInfo.packageName }
+        val reachable = withIcon.toSet() + parts.assistants()
         pm.getInstalledApplications(SystemParts.ANY)
             .filter { it.packageName !in kept }
-            .filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 || it.packageName in withIcon }
+            .filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 || it.packageName in reachable }
             .forEach {
                 dpm.setApplicationHidden(admin, it.packageName, true)
                 if (!dpm.isApplicationHidden(admin, it.packageName)) Log.w(TAG, "Could not hide ${it.packageName}")
@@ -257,6 +274,9 @@ class Lockdown(private val context: Context) {
 
         /** One change at a time: apps coming back while unlocking must not be hidden again. */
         val turn = Any()
+
+        /** See [settle]. One for all, as the guard opens things up too. */
+        @Volatile var isStarting = false
 
         const val FEATURES = DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
             DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or

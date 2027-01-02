@@ -8,8 +8,10 @@ import android.content.pm.ResolveInfo
 import android.media.RingtoneManager
 import android.provider.Settings
 import android.provider.Telephony
+import android.service.voice.VoiceInteractionService
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityManager
+import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 
@@ -59,16 +61,27 @@ class SystemParts(private val context: Context) {
         add("com.google.android.gms") // Wakes Signal and WhatsApp when a message arrives
         Telephony.Sms.getDefaultSmsPackage(context)?.let(::add) // Nothing else keeps the text messages that arrive
 
-        addAll(screensFor(Intent(Settings.ACTION_SETTINGS)))
+        addAll(settings())
         WebView.getCurrentWebViewPackage()?.let { add(it.packageName) }
         addAll(screensFor(homeIntent)) // The launcher that came with the phone, should gestures() not have found it
 
         // Without their keyboard, screen reader or voice control, somebody may not be able to use the phone at all.
-        context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.forEach { add(it.packageName) }
+        context.getSystemService(InputMethodManager::class.java).enabledInputMethodList
+            .filterNot(::isForDictation).forEach { add(it.packageName) }
         context.getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .forEach { add(it.resolveInfo.serviceInfo.packageName) }
     }
+
+    fun settings(): Set<String> = screensFor(Intent(Settings.ACTION_SETTINGS)).toSet()
+
+    /** Up to Android 12, this can be the Google app. It is no keyboard, and the assistant would stay with it. */
+    private fun isForDictation(method: InputMethodInfo) =
+        method.subtypeCount > 0 && List(method.subtypeCount, method::getSubtypeAt).all { it.isAuxiliary }
+
+    /** What may answer when somebody holds the power button, with or without an icon. */
+    fun assistants(): Set<String> =
+        packages(pm.queryIntentServices(Intent(VoiceInteractionService.SERVICE_INTERFACE), ANY)).toSet()
 
     fun installerOf(app: String): String? = try {
         pm.getInstallSourceInfo(app).installingPackageName
@@ -93,7 +106,7 @@ class SystemParts(private val context: Context) {
      * on a keyboard still opens them, but only allowed apps start from there. The launcher is found by this service,
      * because Settings counts as a home screen too.
      */
-    private fun gestures() = packages(servicesFor(Intent("android.intent.action.QUICKSTEP_SERVICE")))
+    fun gestures(): Set<String> = packages(servicesFor(Intent("android.intent.action.QUICKSTEP_SERVICE"))).toSet()
 
     private fun servicesFor(intent: Intent, more: Int = 0) =
         pm.queryIntentServices(intent, ANY or PackageManager.MATCH_SYSTEM_ONLY or more)
